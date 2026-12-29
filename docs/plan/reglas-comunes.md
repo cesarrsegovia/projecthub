@@ -1,0 +1,26 @@
+# Reglas comunes para subagentes
+
+1. **Git es de solo lectura.** Se permiten `git status`, `git diff` y `git log`. Prohibido `add`, `commit`, `push`, `stash`, `checkout`, `reset`, `merge`, `rebase` y cualquier otra orden que modifique el índice, el historial o descarte cambios.
+2. Creá o modificá solo los archivos permitidos por tu especificación. Puede haber otros agentes trabajando en la misma carpeta: no toques, reviertas ni formatees lo suyo.
+3. Si la especificación es ambigua, contradictoria o imposible, detenete e informalo. No improvises decisiones de diseño.
+4. No instales dependencias salvo que tu especificación lo autorice. No instales nada global.
+5. Consultá la documentación oficial de la versión instalada antes de usar una API que no conozcas bien.
+6. Sin secretos reales en archivos. `.env` no se versiona; `.env.example` sí, con valores de ejemplo.
+7. TypeScript estricto, sin `any` ni supresiones de lint sin justificar. Código e identificadores en inglés; documentación en español.
+8. No desactives ni debilites tests, lint o reglas para que algo pase.
+9. Entorno: Windows 11, Node 24, npm, Docker Desktop. Los scripts de npm deben funcionar en Windows y Linux.
+10. Detené los procesos y contenedores que hayas iniciado. No toques otros, incluido el PostgreSQL del puerto 5432.
+11. No lances otros subagentes.
+
+## Informe final
+
+- Archivos creados o modificados.
+- Cada criterio de aceptación: cumplido o no, con el comando ejecutado y su resultado real.
+- Desvíos, dudas y lo que no pudiste verificar.
+
+## Reglas para revisores
+
+- No modifiques archivos del proyecto. Reportá, no corrijas.
+- Ejecutá vos los criterios de aceptación; no confíes en el informe del implementador.
+- Buscá comportamientos que los tests no cubren.
+- Cada hallazgo lleva archivo y línea, cómo reproducirlo y severidad: bloqueante, importante o menor. Si no hay hallazgos, decilo.
