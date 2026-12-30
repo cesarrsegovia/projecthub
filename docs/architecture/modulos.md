@@ -15,6 +15,7 @@ flowchart TD
     offboarding --> projects
     offboarding --> teams
     offboarding --> organizations
+    offboarding --> identity
     tasks --> projects
     projects --> teams
     projects --> organizations
@@ -34,13 +35,13 @@ flowchart TD
 | `identity` | `users`, `sessions`, `password_reset_tokens` | Registrarse, iniciar y cerrar sesión, renovar sesión, recuperar y cambiar contraseña, editar perfil |
 | `organizations` | `organizations`, `organization_memberships`, `invitations` | Crear, editar, archivar y restaurar; listar mis organizaciones y miembros; cambiar rol; invitar, reenviar, revocar, aceptar y rechazar invitación |
 | `teams` | `teams`, `team_memberships` | Crear, editar, archivar y restaurar; agregar y quitar integrantes |
-| `projects` | `projects`, `project_memberships`, `project_teams` | Crear, editar, archivar y restaurar; cambiar visibilidad; gestionar participantes y equipos |
+| `projects` | `projects`, `project_memberships`, `project_teams` | Crear, editar, archivar y restaurar; cambiar visibilidad; gestionar participantes y equipos; consultar la actividad del proyecto |
 | `tasks` | `tasks`, `task_assignments`, `task_comments` | Crear, editar, borrar, cambiar estado, asignar; comentar; vista Kanban |
-| `activity` | `activity_logs` | Registrar un hecho; consultar por organización o proyecto |
-| `offboarding` | Ninguna | Dar de baja a un miembro; salir de la organización |
+| `activity` | `activity_logs` | Registrar un hecho; consultar por organización |
+| `offboarding` | Ninguna | Dar de baja a un miembro; salir de la organización; eliminar mi cuenta |
 | `dashboard` | Ninguna | Resumen de proyectos, tareas pendientes, vencidas y completadas |
 
-`offboarding` existe porque una baja toca cuatro módulos en una sola transacción. Si la hiciera `organizations`, tendría que depender de `teams`, `projects` y `tasks`, y habría un ciclo.
+`offboarding` existe porque una baja modifica datos de cuatro módulos, y registra la actividad, en una sola transacción. Si la hiciera `organizations`, tendría que depender de `teams`, `projects` y `tasks`, y habría un ciclo.
 
 ## Reglas de los límites
 
@@ -48,7 +49,7 @@ flowchart TD
 2. Un módulo solo importa el `index.ts` de otro, nunca sus archivos internos.
 3. Excepción: `dashboard` puede leer tablas ajenas con consultas de solo lectura.
 4. Una transacción puede abarcar varios módulos. El caso de uso la abre y los servicios participan en ella.
-5. El CI verifica las reglas 2 y la ausencia de ciclos.
+5. El CI verifica la regla 2, la ausencia de ciclos, el mapa de dependencias y que `common` y `domain/` no importen lo que no deben ([T03](../plan/tareas/T03-limites-modulos.md)).
 
 ## Estructura
 
@@ -69,7 +70,21 @@ src/
 
 `domain/` se crea solo si el módulo tiene reglas propias. Puertos y adaptadores completos quedan para PayCore, el proyecto hexagonal.
 
+## Eliminar mi cuenta
+
+Revoca todas las membresías con el mismo proceso de baja, cierra las sesiones y anonimiza los datos personales, incluido el email en `invitations`. Es una sola transacción: bloquea las organizaciones ordenadas por `id`, para evitar interbloqueos. Si la persona es la única Owner activa de una organización:
+
+| Situación | Resultado |
+|---|---|
+| Hay otros miembros activos | `409`: primero nombra otro Owner o archiva la organización |
+| Es el único miembro activo | La organización se archiva en la misma transacción |
+| La organización ya está archivada | No bloquea |
+
+Una organización archivada puede quedar sin Owner, y entonces no se puede restaurar desde la aplicación. La respuesta previa a confirmar debe advertirlo.
+
 ## Autorización de un request
+
+Los guards de sesión y de organización son globales y se registran en `app.module` ([ADR-0004](adr/0004-control-de-acceso-global.md)). Por eso no aparecen en el mapa de dependencias.
 
 ```mermaid
 sequenceDiagram
@@ -78,7 +93,7 @@ sequenceDiagram
     participant O as Guard de organización
     participant C as Caso de uso
     participant P as Política de proyecto
-    U->>S: PATCH /organizations/:orgId/projects/:projectId
+    U->>S: PATCH /organizations/:organizationId/projects/:projectId
     S->>O: usuario autenticado
     O->>O: busca membresía ACTIVE
     alt sin membresía

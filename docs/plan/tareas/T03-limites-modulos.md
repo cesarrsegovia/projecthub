@@ -22,6 +22,8 @@ Que romper los límites del monolito modular haga fallar un comando.
 4. Un archivo de `domain/` importa NestJS, TypeORM o carpetas `http/` o `persistence/`.
 5. Un módulo usa a otro fuera del mapa de dependencias de `modulos.md`.
 
+`src/app.module.ts` y `src/main.ts` componen la aplicación: pueden importar el `index.ts` de cualquier módulo.
+
 Los imports que son solo de tipos también cuentan. Cada regla lleva un mensaje que explica cómo corregirla.
 
 ## Verificación

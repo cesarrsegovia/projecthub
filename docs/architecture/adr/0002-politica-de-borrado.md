@@ -12,7 +12,7 @@ El historial debe conservarse, pero los datos personales no necesariamente para 
 |---|---|
 | Organizaciones, proyectos y equipos | Se archivan (`archived_at`) y se pueden restaurar |
 | Tareas y comentarios | Borrado lógico (`deleted_at`) |
-| Usuarios | Se anonimizan los datos personales y la fila queda |
+| Usuarios | Se anonimizan los datos personales, incluido su email en `invitations`, y la fila queda |
 | Membresías de organización | Pasan a `REVOKED`; si la persona vuelve, se reactivan |
 | Asignaciones y membresías de equipo o proyecto | Borrado físico; el hecho queda en `activity_logs` |
 

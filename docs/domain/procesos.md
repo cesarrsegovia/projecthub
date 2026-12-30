@@ -21,7 +21,7 @@ sequenceDiagram
     actor A as Owner o Admin
     participant API
     participant DB as PostgreSQL
-    A->>API: DELETE /organizations/:orgId/members/:userId
+    A->>API: DELETE /organizations/:organizationId/members/:userId
     API->>API: valida membresía activa y permiso del actor
     API->>DB: BEGIN
     API->>DB: bloquea la organización (FOR UPDATE)

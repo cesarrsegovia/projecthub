@@ -1,17 +1,17 @@
 # ProjectHub — Plan de implementación
 
-Estado: propuesto
+Estado: aprobado
 
 ## Fases
 
 | Fase | Contenido | Resultado verificable |
 |---|---|---|
-| 0. Base | T01 a T04 | La API arranca, conecta a PostgreSQL y pasa lint, tests y build |
+| 0. Base | T01 a T05 | La API arranca, conecta a PostgreSQL y pasa lint, tests y build |
 | 1. Identidad | `identity` | Registro, sesión y recuperación de contraseña |
 | 2. Organizaciones | `activity`, `organizations` | Invitaciones, roles y tests de aislamiento entre organizaciones |
-| 3. Trabajo | `teams`, `projects`, `tasks` | Matriz de permisos completa cubierta por tests |
-| 4. Cierre funcional | `offboarding`, `dashboard` | Baja transaccional y resumen |
-| 5. Portfolio | Despliegue, README, diagramas C4, demo | API publicada |
+| 3. Trabajo | `teams`, `projects`, `tasks` | Permisos de equipos, proyectos y tareas cubiertos por tests |
+| 4. Cierre funcional | `offboarding`, `dashboard` | Baja transaccional, eliminación de cuenta, resumen y resto de la matriz de permisos cubierta por tests |
+| 5. Portfolio | Despliegue, README final, diagramas C4, demo | API publicada |
 
 Las especificaciones de cada fase se escriben y aprueban al terminar la anterior.
 
@@ -22,6 +22,7 @@ flowchart LR
     T01[T01 Esqueleto] --> T02[T02 Base de datos]
     T01 --> T03[T03 Límites entre módulos]
     T01 --> T04[T04 Docker y CI]
+    T05[T05 README]
 ```
 
 | Tarea | Implementa | Revisan | Paralelo |
@@ -30,6 +31,7 @@ flowchart LR
 | [T02](tareas/T02-base-de-datos.md) | Gemini Carbon | Neon y Sonnet 5.6 | Con T03 y T04 |
 | [T03](tareas/T03-limites-modulos.md) | Gemini Neon | Neon y Sonnet 5.6 | Con T02 y T04 |
 | [T04](tareas/T04-docker-ci.md) | Gemini Neon | Neon y Sonnet 5.6 | Con T02 y T03 |
+| [T05](tareas/T05-readme.md) | Opus 5.6 | Neon y Sonnet 5.6 | Primera entrega con T01; segunda después de T04 |
 
 T01 instala todas las dependencias de la fase para que las otras no compitan por `package.json`.
 

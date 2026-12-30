@@ -1,4 +1,4 @@
-# T04 — Imagen Docker, CI y README
+# T04 — Imagen Docker y CI
 
 Implementa: Gemini Neon · Depende de: T01 · En paralelo con T02 y T03
 
@@ -10,7 +10,7 @@ Empaquetar la API y verificar cada cambio de forma automática.
 
 ## Archivos permitidos
 
-`Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml` y `README.md`. `docker-compose.yml` es de T02: no lo toques.
+`Dockerfile`, `.dockerignore` y `.github/workflows/ci.yml`. `docker-compose.yml` es de T02 y `README.md` de T05: no los toques.
 
 ## Requisitos
 
@@ -18,7 +18,6 @@ Empaquetar la API y verificar cada cambio de forma automática.
 2. Workflow en `push` a `main` y en pull requests, con permisos de solo lectura, caché de npm y cancelación de ejecuciones anteriores de la misma rama.
 3. Trabajos en paralelo: calidad (`lint`, `format:check`, `typecheck`, `lint:boundaries`), tests unitarios, tests de integración, y build de la imagen sin publicarla.
 4. Acciones de terceros fijadas a una versión mayor concreta, verificada en su repositorio.
-5. README en español: qué es, estado actual, requisitos, puesta en marcha local, comandos y enlaces a `docs/`. Describe solo lo que existe hoy.
 
 ## Criterios de aceptación
 

@@ -91,7 +91,7 @@ CREATE INDEX ON activity_logs (organization_id, resource_type, resource_id);
 
 ## Reglas que valida la aplicación
 
-- RN-02: siempre queda un Owner activo. En la misma transacción se bloquea la fila de la organización (`SELECT ... FOR UPDATE`) y se cuentan los Owners.
+- RN-02: en una organización no archivada siempre queda un Owner activo. En la misma transacción se bloquea la fila de la organización (`SELECT ... FOR UPDATE`) y se cuentan los Owners.
 - Solo las membresías ACTIVE dan acceso.
 - Una invitación vencida sigue PENDING; reenviarla renueva token y expiración.
 - Un proyecto archivado es de solo lectura, incluidas sus tareas.

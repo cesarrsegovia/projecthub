@@ -11,6 +11,7 @@
 9. Entorno: Windows 11, Node 24, npm, Docker Desktop. Los scripts de npm deben funcionar en Windows y Linux.
 10. Detené los procesos y contenedores que hayas iniciado. No toques otros, incluido el PostgreSQL del puerto 5432.
 11. No lances otros subagentes.
+12. **Al terminar, agregá tu entrada en `CHANGELOG.md`**, aunque no figure entre tus archivos permitidos. Otros agentes pueden estar escribiendo en él: releelo justo antes, insertá solo tu entrada con una edición puntual, comprobá que quedó y que no se perdió ninguna otra. Nunca lo reescribas completo. Seguí el formato que indica el propio archivo.
 
 ## Informe final
 
@@ -20,7 +21,7 @@
 
 ## Reglas para revisores
 
-- No modifiques archivos del proyecto. Reportá, no corrijas.
+- No modifiques archivos del proyecto, tampoco `CHANGELOG.md`. Reportá, no corrijas.
 - Ejecutá vos los criterios de aceptación; no confíes en el informe del implementador.
 - Buscá comportamientos que los tests no cubren.
 - Cada hallazgo lleva archivo y línea, cómo reproducirlo y severidad: bloqueante, importante o menor. Si no hay hallazgos, decilo.
