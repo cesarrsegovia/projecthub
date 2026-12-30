@@ -2,7 +2,7 @@
 
 ProjectHub es un SaaS de gestión de proyectos para organizaciones que trabajan con equipos, proyectos y tareas. Varias organizaciones comparten la misma plataforma, y una persona puede pertenecer a más de una. Forma parte de un portfolio de arquitecturas backend; esta es la del monolito modular, con NestJS y PostgreSQL.
 
-**Estado:** el diseño está terminado y también la base técnica ([fase 0](#hoja-de-ruta)), salvo el CI: el workflow existe, pero todavía no se ejecutó con éxito en GitHub.
+**Estado:** el diseño y la base técnica ([fase 0](#hoja-de-ruta)) están terminados, y el CI pasa en GitHub.
 
 - **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker.
 - **Pendiente:** todas las funciones de negocio, con sus módulos, tablas y migraciones.
@@ -113,7 +113,7 @@ Todas están incorporadas al proyecto.
 | Datos | PostgreSQL 18, TypeORM |
 | Tests | Vitest, Testcontainers |
 | Límites entre módulos | dependency-cruiser |
-| Entrega | Docker, GitHub Actions (sin una ejecución correcta todavía) |
+| Entrega | Docker, GitHub Actions |
 
 Los motivos de las versiones están en el [plan de implementación](docs/plan/plan.md#versiones).
 
@@ -227,7 +227,7 @@ docker run --rm --network projecthub_default -e DATABASE_URL=postgresql://projec
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 0. Base | Esqueleto de la API, conexión a la base, límites entre módulos, Docker y CI | Terminada, salvo la primera ejecución correcta del CI |
+| 0. Base | Esqueleto de la API, conexión a la base, límites entre módulos, Docker y CI | Terminada |
 | 1. Identidad | Registro, sesión y recuperación de contraseña | Pendiente |
 | 2. Organizaciones | Actividad, invitaciones, roles y tests de aislamiento | Pendiente |
 | 3. Trabajo | Equipos, proyectos y tareas, con tests de sus permisos | Pendiente |

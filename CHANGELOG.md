@@ -52,7 +52,7 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 - Changelog con un punto de inserción por fase, para que varios agentes agreguen entradas sin pisarse.
 - La segunda entrega suma la puesta en marcha, los comandos con sus requisitos, el uso de la imagen Docker y los problemas frecuentes. Los comandos son los mismos en Windows y Linux, y se probaron en una copia limpia.
 - El README separa lo hecho de lo planificado: la base técnica está, y las funciones de negocio, sus tablas y sus migraciones siguen pendientes.
-- Limitación conocida: el workflow de CI todavía no se ejecutó con éxito en GitHub, y el README lo dice. Los comandos de Docker Compose y la construcción de la imagen se probaron solo en Windows.
+- Limitación conocida: los comandos de Docker Compose se probaron solo en Windows. La construcción de la imagen también se verificó en Linux, en el CI.
 
 #### T01 — Esqueleto de la aplicación
 
@@ -73,7 +73,8 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 - Se incorporó `tini` como `ENTRYPOINT` en forma exec para garantizar el reenvío de `SIGTERM` al proceso Node y un cierre ordenado coherente con los shutdown hooks de NestJS (que reenvían la señal al propio PID).
 - Workflow de CI para `push` a `main` y pull requests con permisos de solo lectura (`contents: read`), cancelación de ejecuciones previas por rama, caché de npm y cuatro trabajos en paralelo (calidad, tests unitarios, tests de integración y build de imagen sin publicación) con acciones oficiales fijadas a su versión mayor verificada (`actions/checkout@v7`, `actions/setup-node@v7`, `docker/setup-buildx-action@v4` y `docker/build-push-action@v7`).
 - Tras las revisiones, el usuario `node` no puede modificar `dist`, `node_modules` ni `package.json`, `.dockerignore` excluye `.env` y sus variantes en cualquier carpeta, y el trabajo de calidad del CI ejecuta también `test:boundaries`.
-- Limitación conocida: la ejecución real del workflow en GitHub Actions queda sin verificar localmente (se validó el YAML, los scripts referenciados y las versiones de las acciones). El contenedor se verificó después con PostgreSQL, una vez terminada T02.
+- El contenedor se verificó con PostgreSQL una vez terminada T02, y los cuatro trabajos del workflow pasaron en GitHub Actions el 2026-12-30.
+- Limitación conocida: el CI construye la imagen, pero no arranca el contenedor.
 
 #### T03 — Límites entre módulos
 
