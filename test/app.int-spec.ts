@@ -23,6 +23,7 @@ import {
   beforeEach,
   describe,
   expect,
+  inject,
   it,
   vi,
   type MockInstance,
@@ -86,11 +87,14 @@ class ProbeController {
   dbError(): never {
     const driverErr = Object.assign(
       new Error(
-        'duplicate key value violates unique constraint "UQ_users_email"',
+        'duplicate key value violates unique constraint "UQ_users_email" for "ana.ficticia@example.com"\nDETAIL: Key (email)=(ana.ficticia@example.com)',
       ),
       {
         code: '23505',
         detail: 'Key (email)=(ana.ficticia@example.com) already exists.',
+        constraint: 'UQ_users_email',
+        table: 'users',
+        column: 'email',
       },
     );
     const queryFailed = new QueryFailedError(
@@ -106,6 +110,8 @@ class ProbeController {
       'Direct service log before throwing',
       ProbeController.name,
     );
+    this.logger.error('Direct string and error call', queryFailed);
+    this.logger.error({ error: queryFailed });
     throw new Error('Database operation failed', { cause: queryFailed });
   }
 
@@ -170,8 +176,7 @@ describe('Application skeleton integration', () => {
     process.env['NODE_ENV'] = 'test';
     process.env['PORT'] = '3000';
     process.env['LOG_LEVEL'] = 'info';
-    process.env['DATABASE_URL'] =
-      'postgresql://projecthub:projecthub@localhost:5433/projecthub';
+    process.env['DATABASE_URL'] = inject('databaseUrl');
   });
 
   afterEach(async () => {
@@ -198,12 +203,16 @@ describe('Application skeleton integration', () => {
     return app.getHttpServer() as Server;
   }
 
-  it('GET /health/live responds 200 without database connectivity, returns x-request-id, and strips query strings from logs', async () => {
+  it('GET /health/live responds 200, returns x-request-id, and strips query strings from logs', async () => {
     const server = await bootTestApp();
     logLines.length = 0;
 
     const response = await request(server)
       .get('/health/live?token=SensitiveQueryToken99&filter=active')
+      .set(
+        'Referer',
+        'https://app.projecthub.local/reset-password?token=SensitiveRefererToken88&step=2',
+      )
       .expect(200);
 
     const requestId = response.headers['x-request-id'];
@@ -218,17 +227,25 @@ describe('Application skeleton integration', () => {
     });
 
     expect(reqLogs).toHaveLength(1);
-    const loggedReq = reqLogs[0]?.['req'] as Record<string, unknown>;
-    expect(loggedReq['url']).toBe('/health/live');
+    const loggedReq = reqLogs[0]?.['req'] as {
+      url?: string;
+      headers?: Record<string, unknown>;
+    };
+    expect(loggedReq.url).toBe('/health/live');
+    expect(loggedReq.headers?.['referer']).toBe(
+      'https://app.projecthub.local/reset-password',
+    );
     expect('query' in loggedReq).toBe(false);
     expect(logLines.join('\n')).not.toContain('SensitiveQueryToken99');
+    expect(logLines.join('\n')).not.toContain('SensitiveRefererToken88');
   });
 
-  it('respects valid client x-request-id, replaces invalid or oversized ones, and formats 404 uniformly', async () => {
+  it('respects valid client x-request-id, replaces invalid or oversized ones, and formats 404 uniformly without query string', async () => {
     const server = await bootTestApp();
+    logLines.length = 0;
 
     const validRes = await request(server)
-      .get('/does-not-exist')
+      .get('/does-not-exist?inviteToken=Secret404QueryToken77&source=mail')
       .set('x-request-id', 'client-req-12345')
       .expect(404);
 
@@ -239,6 +256,10 @@ describe('Application skeleton integration', () => {
       message: 'Cannot GET /does-not-exist',
       requestId: 'client-req-12345',
     });
+    expect(JSON.stringify(validRes.body)).not.toContain(
+      'Secret404QueryToken77',
+    );
+    expect(logLines.join('\n')).not.toContain('Secret404QueryToken77');
 
     const tooLongId = 'r'.repeat(129);
     const longRes = await request(server)
@@ -419,9 +440,34 @@ describe('Application skeleton integration', () => {
     ) as { err?: Record<string, unknown> } | undefined;
     expect(directServiceLog?.err).toBeDefined();
     expect(Object.keys(directServiceLog?.err ?? {}).sort()).toEqual(
-      ['code', 'message', 'stack', 'type'].sort(),
+      [
+        'code',
+        'column',
+        'constraint',
+        'message',
+        'stack',
+        'table',
+        'type',
+      ].sort(),
     );
     expect(directServiceLog?.err?.['code']).toBe('23505');
+    expect(directServiceLog?.err?.['message']).toBe('Database error (23505)');
+
+    const stringAndErrorLog = parsedRecords.find(
+      (record) => record['msg'] === 'Direct string and error call',
+    ) as { context?: Record<string, unknown> } | undefined;
+    expect(stringAndErrorLog?.context?.['type']).toBe('QueryFailedError');
+    expect(stringAndErrorLog?.context?.['message']).toBe(
+      'Database error (23505)',
+    );
+
+    const objectKeyErrorLog = parsedRecords.find(
+      (record) => record['error'] !== undefined,
+    ) as { error?: Record<string, unknown> } | undefined;
+    expect(objectKeyErrorLog?.error?.['type']).toBe('QueryFailedError');
+    expect(objectKeyErrorLog?.error?.['message']).toBe(
+      'Database error (23505)',
+    );
 
     const filterErrorLog = parsedRecords.find(
       (record) =>
@@ -439,10 +485,21 @@ describe('Application skeleton integration', () => {
 
     expect(filterErrorLog?.err?.stack).toContain('Database operation failed');
     expect(Object.keys(filterErrorLog?.err?.cause ?? {}).sort()).toEqual(
-      ['code', 'message', 'stack', 'type'].sort(),
+      [
+        'code',
+        'column',
+        'constraint',
+        'message',
+        'stack',
+        'table',
+        'type',
+      ].sort(),
     );
     expect(filterErrorLog?.err?.cause?.['type']).toBe('QueryFailedError');
     expect(filterErrorLog?.err?.cause?.['code']).toBe('23505');
+    expect(filterErrorLog?.err?.cause?.['message']).toBe(
+      'Database error (23505)',
+    );
   });
 
   it('serves /docs with x-request-id and a single log line in development, and returns 404 in production', async () => {

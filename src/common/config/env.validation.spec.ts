@@ -1,6 +1,7 @@
+import '@nestjs/platform-express';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   AppConfigModule,
   AppConfigService,
@@ -14,6 +15,10 @@ import {
 describe('validateEnv', () => {
   const validDatabaseUrl =
     'postgresql://projecthub:projecthub@localhost:5433/projecthub';
+
+  beforeAll(async () => {
+    await Test.createTestingModule({}).compile();
+  });
 
   it('accepts a valid configuration with explicit values', () => {
     const result = validateEnv({

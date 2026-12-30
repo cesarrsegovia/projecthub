@@ -7,7 +7,15 @@ export default defineConfig({
     globals: false,
     root: './',
     include: ['test/**/*.int-spec.ts'],
-    setupFiles: ['./test/setup-reflect-metadata.ts'],
+    globalSetup: ['./test/support/global-setup.ts'],
+    setupFiles: [
+      './test/setup-reflect-metadata.ts',
+      './test/support/clean-database.ts',
+    ],
+    // All files share one database, which is emptied before each test.
+    fileParallelism: false,
+    hookTimeout: 30_000,
+    testTimeout: 30_000,
     clearMocks: true,
     restoreMocks: true,
   },

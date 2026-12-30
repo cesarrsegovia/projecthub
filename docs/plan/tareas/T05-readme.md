@@ -1,6 +1,6 @@
 # T05 — README y changelog
 
-Implementa: Opus 5.6 · Primera entrega en paralelo con T01 · Segunda al cerrar T04
+Implementa: Opus 5.6 · Primera entrega en paralelo con T01 · Segunda al cerrar T06
 
 Leé antes `docs/plan/reglas-comunes.md` y toda la carpeta `docs/`.
 

@@ -16,5 +16,9 @@
 3. Toda tarea terminada pasa por los dos revisores. Las correcciones las hacen subagentes.
 4. Cesar decide qué se integra. Cada implementador deja una síntesis de su trabajo en `CHANGELOG.md`.
 5. Si el coordinador consulta a Carbon, le cuenta a Cesar el contexto completo, lo discutido y lo decidido.
-6. Si un modelo no está disponible, no se reemplaza sin consultar.
+6. Si un modelo alcanza su cuota, el trabajo no se frena: el coordinador lo reemplaza por otro de características similares, sin consultar, y le avisa a Cesar. Tareas complejas o largas, Opus 5.6; tareas livianas, el que el coordinador elija. Cuando la cuota vuelve, se retoma el reparto de la tabla. Quien revisa no es el mismo agente que implementó.
 7. **Solo Cesar hace commits y push.** Ni el coordinador ni los subagentes ejecutan `git commit`, `git push`, `merge`, `rebase` ni nada que cree o reescriba historial. Toda especificación debe incluir esta prohibición. Los cambios quedan en el directorio de trabajo para que Cesar los revise, y el coordinador le sugiere el mensaje de commit.
+8. **Cada fase cierra con una refactorización.** Un agente nuevo, que no haya implementado nada en esa fase, repasa todo el código aplicado y refactoriza donde haga falta. El coordinador elige el modelo según el tamaño y la complejidad de la fase.
+   - No cambia el comportamiento ni agrega funciones: los tests existentes deben seguir pasando sin debilitarse. Si encuentra un error, lo informa aparte.
+   - Cada cambio necesita un motivo concreto: duplicación, complejidad innecesaria, nombres confusos, código sin uso o responsabilidades mezcladas. Si algo está bien, no se toca.
+   - Pasa por los dos revisores, como cualquier tarea.

@@ -7,10 +7,11 @@ import {
   serializeError,
   serializeRequest,
   serializeResponse,
+  writeSafeLog,
 } from './serializers.js';
 
-export function buildPinoParams(logLevel: LogLevel): Params {
-  const options: Options = {
+export function buildLoggerOptions(logLevel: LogLevel): Options {
+  return {
     level: logLevel,
     stream: process.stdout,
     genReqId: (req, res) => resolveRequestId(req, res),
@@ -20,14 +21,26 @@ export function buildPinoParams(logLevel: LogLevel): Params {
       res: serializeResponse,
       err: serializeError,
     },
+    hooks: {
+      logMethod(args, method) {
+        writeSafeLog(args, (safeArgs) => {
+          (method as (this: unknown, ...fnArgs: unknown[]) => void).apply(
+            this,
+            safeArgs,
+          );
+        });
+      },
+    },
     redact: {
       paths: REDACTED_HEADER_PATHS,
       censor: '[REDACTED]',
     },
   };
+}
 
+export function buildPinoParams(logLevel: LogLevel): Params {
   return {
-    pinoHttp: options,
+    pinoHttp: buildLoggerOptions(logLevel),
     forRoutes: [],
   };
 }

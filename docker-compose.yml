@@ -1,0 +1,35 @@
+name: projecthub
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: projecthub
+      POSTGRES_PASSWORD: projecthub
+      POSTGRES_DB: projecthub
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      # Desde PostgreSQL 18 la imagen guarda los datos en un subdirectorio por versión.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      # Por TCP: durante la inicialización, el servidor temporal solo atiende el socket local.
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'projecthub',
+          '-d',
+          'projecthub',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  postgres_data:
+    name: projecthub_postgres_data

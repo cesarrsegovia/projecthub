@@ -12,14 +12,26 @@ import {
   MALFORMED_JSON_MESSAGE,
   isMalformedJsonBodyError,
   resolveRequestId,
+  stripQueryString,
 } from '../logging/index.js';
 import type { ErrorResponseBody } from './error-response.types.js';
 import { ValidationException } from './validation.exception.js';
 
+const HTTP_NOT_FOUND: number = HttpStatus.NOT_FOUND;
 const HTTP_INTERNAL_SERVER_ERROR: number = HttpStatus.INTERNAL_SERVER_ERROR;
+const ROUTE_NOT_FOUND_MESSAGE_PATTERN =
+  /^Cannot ([A-Z]+) ((?:\/|https?:\/\/)[\s\S]*)$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sanitizeNotFoundMessage(message: string): string {
+  const match = ROUTE_NOT_FOUND_MESSAGE_PATTERN.exec(message);
+  if (!match?.[1] || !match[2]) {
+    return message;
+  }
+  return `Cannot ${match[1]} ${stripQueryString(match[2])}`;
 }
 
 function mapStatusToCode(statusCode: number): string {
@@ -91,11 +103,16 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       }
 
       const rawResponse = exception.getResponse();
-      const { code, message } = this.extractHttpExceptionPayload(
+      const extracted = this.extractHttpExceptionPayload(
         statusCode,
         rawResponse,
         exception.message,
       );
+      const code = extracted.code;
+      const message =
+        statusCode === HTTP_NOT_FOUND
+          ? sanitizeNotFoundMessage(extracted.message)
+          : extracted.message;
 
       if (statusCode >= 500) {
         this.logger.error(

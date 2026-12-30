@@ -269,4 +269,68 @@ describe('GlobalExceptionFilter', () => {
     );
     expect(loggerMock.error).not.toHaveBeenCalled();
   });
+
+  it('strips query strings from route-not-found 404 messages while keeping domain 404 messages intact', async () => {
+    const { filter } = await createFilterWithMockLogger();
+
+    const routeCtx = createMockHttpHost({ 'x-request-id': 'req-404-qs' });
+    filter.catch(
+      new NotFoundException(
+        'Cannot GET /missing/resource?token=SecretQueryToken99&page=2',
+      ),
+      routeCtx.host,
+    );
+
+    expect(routeCtx.getStatus()).toBe(404);
+    expect(routeCtx.getBody()).toEqual({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Cannot GET /missing/resource',
+      requestId: 'req-404-qs',
+    });
+    expect(JSON.stringify(routeCtx.getBody())).not.toContain(
+      'SecretQueryToken99',
+    );
+
+    const domainCtx = createMockHttpHost({ 'x-request-id': 'req-404-domain' });
+    filter.catch(
+      new NotFoundException('Cannot DELETE archived project'),
+      domainCtx.host,
+    );
+    expect(domainCtx.getBody()).toEqual({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Cannot DELETE archived project',
+      requestId: 'req-404-domain',
+    });
+  });
+
+  it('does not overflow and preserves the original error when error causes form a cycle', async () => {
+    const { filter, loggerMock } = await createFilterWithMockLogger();
+    const ctx = createMockHttpHost({ 'x-request-id': 'req-cycle-500' });
+
+    const originalError = new Error('Original unexpected cyclic failure');
+    // The getter ends the chain on its own, so a missing guard fails instead of hanging.
+    let reads = 0;
+    Object.defineProperty(originalError, 'cause', {
+      get: () => (++reads < 1000 ? originalError : undefined),
+    });
+
+    filter.catch(originalError, ctx.host);
+
+    expect(ctx.getStatus()).toBe(500);
+    expect(ctx.getBody()).toEqual({
+      statusCode: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Internal server error',
+      requestId: 'req-cycle-500',
+    });
+    expect(loggerMock.error).toHaveBeenCalledTimes(1);
+    const [loggedPayload] = loggerMock.error.mock.calls[0] as [
+      { err: Error; requestId: string },
+    ];
+    expect(loggedPayload.err).toBe(originalError);
+    expect(loggedPayload.requestId).toBe('req-cycle-500');
+    expect(reads).toBe(1);
+  });
 });
