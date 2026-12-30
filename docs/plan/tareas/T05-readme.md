@@ -38,7 +38,15 @@ La síntesis cuenta resultados, no pasos ni listas de archivos.
 
 ## Segunda entrega
 
-Requisitos, puesta en marcha local y comandos, probados uno por uno contra el proyecto real.
+Archivos permitidos: `README.md`, `CHANGELOG.md` y nada más.
+
+1. **Puesta en marcha:** requisitos con versiones, clonado, `.env` a partir de `.env.example`, base de datos con Docker Compose, arranque y cómo comprobar que funciona (`/health/live`, `/health/ready` y `/docs`). Que alguien que nunca vio el proyecto lo levante siguiendo solo el README, en Windows o Linux.
+2. **Comandos:** una tabla con los scripts de `package.json` que usa una persona, agrupados por tema, y los requisitos de cada uno (por ejemplo, Docker abierto para los tests de integración). Incluí migraciones, y cómo construir y ejecutar la imagen.
+3. **Problemas frecuentes:** solo los comprobados, como el puerto 5433 ocupado por otro contenedor o Docker cerrado.
+4. **Estado real:** la fase 0 está terminada salvo el CI, cuyo workflow existe pero todavía no se ejecutó con éxito en GitHub. No digas que pasa. Actualizá lo que ahora es falso: los límites entre módulos ya se verifican con 19 reglas, y hay base, tests e imagen. Las funciones de negocio, las tablas y las migraciones siguen pendientes. Distinguí lo hecho de lo planificado en todo el documento.
+5. **Changelog:** corregí las frases que quedaron viejas (T02 "pendiente", conexión a PostgreSQL sin verificar, segunda entrega de T05 "al cerrar T04") sin cambiar el resto, y actualizá la entrada de T05.
+
+Probá cada comando que escribas en una copia limpia del repositorio, en una carpeta nueva de `%TEMP%`, con su propio `npm ci`. Usá otro nombre de proyecto de Compose (`-p`) y, si el puerto 5433 está ocupado, otro puerto, para no tocar el volumen `projecthub_postgres_data`. Borrá al final la copia y solo los contenedores y volúmenes que creaste.
 
 ## Criterios de aceptación
 

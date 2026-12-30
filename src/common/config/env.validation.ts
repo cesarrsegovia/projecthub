@@ -1,7 +1,7 @@
-export const NODE_ENVIRONMENTS = ['development', 'test', 'production'] as const;
+const NODE_ENVIRONMENTS = ['development', 'test', 'production'] as const;
 export type NodeEnvironment = (typeof NODE_ENVIRONMENTS)[number];
 
-export const LOG_LEVELS = [
+const LOG_LEVELS = [
   'fatal',
   'error',
   'warn',
@@ -33,39 +33,33 @@ export class EnvValidationError extends Error {
   }
 }
 
-function isNodeEnvironment(value: string): value is NodeEnvironment {
-  return (NODE_ENVIRONMENTS as readonly string[]).includes(value);
+function parseChoice<T extends string>(
+  name: string,
+  value: string | undefined,
+  choices: readonly T[],
+  defaultChoice: T,
+  issues: string[],
+): T {
+  if (value === undefined) {
+    return defaultChoice;
+  }
+  const choice = choices.find((candidate) => candidate === value);
+  if (choice === undefined) {
+    issues.push(`${name} must be one of ${choices.join(', ')}`);
+  }
+  return choice ?? defaultChoice;
 }
 
-function isLogLevel(value: string): value is LogLevel {
-  return (LOG_LEVELS as readonly string[]).includes(value);
-}
-
-function parsePort(rawPort: unknown): number | null {
-  if (rawPort === undefined) {
+function parsePort(value: string | undefined, issues: string[]): number {
+  if (value === undefined) {
     return DEFAULT_PORT;
   }
-
-  if (typeof rawPort === 'number') {
-    if (Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535) {
-      return rawPort;
-    }
-    return null;
+  const digits = value.trim();
+  const port = Number(digits);
+  if (!/^\d+$/.test(digits) || port < 1 || port > 65535) {
+    issues.push('PORT must be an integer between 1 and 65535');
   }
-
-  if (typeof rawPort === 'string') {
-    const trimmed = rawPort.trim();
-    if (!/^\d+$/.test(trimmed)) {
-      return null;
-    }
-    const parsed = Number(trimmed);
-    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
-      return parsed;
-    }
-    return null;
-  }
-
-  return null;
+  return port;
 }
 
 function isValidPostgresUrl(value: string): boolean {
@@ -84,58 +78,41 @@ function isValidPostgresUrl(value: string): boolean {
   }
 }
 
-export function validateEnv(raw: Record<string, unknown>): EnvConfig {
-  const issues: string[] = [];
-
-  let nodeEnv: NodeEnvironment = DEFAULT_NODE_ENV;
-  const rawNodeEnv = raw['NODE_ENV'];
-  if (rawNodeEnv !== undefined) {
-    if (typeof rawNodeEnv !== 'string' || !isNodeEnvironment(rawNodeEnv)) {
-      issues.push(`NODE_ENV must be one of ${NODE_ENVIRONMENTS.join(', ')}`);
-    } else {
-      nodeEnv = rawNodeEnv;
-    }
-  }
-
-  const port = parsePort(raw['PORT']);
-  if (port === null) {
-    issues.push('PORT must be an integer between 1 and 65535');
-  }
-
-  let logLevel: LogLevel = DEFAULT_LOG_LEVEL;
-  const rawLogLevel = raw['LOG_LEVEL'];
-  if (rawLogLevel !== undefined) {
-    if (typeof rawLogLevel !== 'string' || !isLogLevel(rawLogLevel)) {
-      issues.push(`LOG_LEVEL must be one of ${LOG_LEVELS.join(', ')}`);
-    } else {
-      logLevel = rawLogLevel;
-    }
-  }
-
-  let databaseUrl = '';
-  const rawDatabaseUrl = raw['DATABASE_URL'];
-  if (
-    rawDatabaseUrl === undefined ||
-    (typeof rawDatabaseUrl === 'string' && rawDatabaseUrl.trim().length === 0)
-  ) {
+function parseDatabaseUrl(value: string | undefined, issues: string[]): string {
+  const url = value?.trim() ?? '';
+  if (url.length === 0) {
     issues.push('DATABASE_URL is required');
-  } else if (
-    typeof rawDatabaseUrl !== 'string' ||
-    !isValidPostgresUrl(rawDatabaseUrl)
-  ) {
+  } else if (!isValidPostgresUrl(url)) {
     issues.push('DATABASE_URL must be a valid PostgreSQL connection URL');
-  } else {
-    databaseUrl = rawDatabaseUrl;
   }
+  return url;
+}
 
-  if (issues.length > 0 || port === null) {
+export function validateEnv(
+  raw: Readonly<Record<string, string | undefined>>,
+): EnvConfig {
+  const issues: string[] = [];
+  const config: EnvConfig = {
+    NODE_ENV: parseChoice(
+      'NODE_ENV',
+      raw['NODE_ENV'],
+      NODE_ENVIRONMENTS,
+      DEFAULT_NODE_ENV,
+      issues,
+    ),
+    PORT: parsePort(raw['PORT'], issues),
+    LOG_LEVEL: parseChoice(
+      'LOG_LEVEL',
+      raw['LOG_LEVEL'],
+      LOG_LEVELS,
+      DEFAULT_LOG_LEVEL,
+      issues,
+    ),
+    DATABASE_URL: parseDatabaseUrl(raw['DATABASE_URL'], issues),
+  };
+
+  if (issues.length > 0) {
     throw new EnvValidationError(issues);
   }
-
-  return {
-    NODE_ENV: nodeEnv,
-    PORT: port,
-    LOG_LEVEL: logLevel,
-    DATABASE_URL: databaseUrl,
-  };
+  return config;
 }

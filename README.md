@@ -2,9 +2,16 @@
 
 ProjectHub es un SaaS de gestión de proyectos para organizaciones que trabajan con equipos, proyectos y tareas. Varias organizaciones comparten la misma plataforma, y una persona puede pertenecer a más de una. Forma parte de un portfolio de arquitecturas backend; esta es la del monolito modular, con NestJS y PostgreSQL.
 
-**Estado:** el diseño está terminado y la implementación está en curso, en la [fase 0](#hoja-de-ruta). Todavía no hay funciones de negocio ni migraciones. Lo que sigue describe el diseño aprobado, no un producto en funcionamiento.
+**Estado:** el diseño está terminado y también la base técnica ([fase 0](#hoja-de-ruta)), salvo el CI: el workflow existe, pero todavía no se ejecutó con éxito en GitHub.
+
+- **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker.
+- **Pendiente:** todas las funciones de negocio, con sus módulos, tablas y migraciones.
+
+Para levantarlo, ver [Puesta en marcha](#puesta-en-marcha).
 
 ## Desafíos técnicos
+
+De estos cuatro, hoy solo está implementada la verificación de los límites entre módulos. Los otros tres describen el diseño aprobado.
 
 ### Aislamiento entre organizaciones
 
@@ -13,7 +20,7 @@ Un `WHERE` olvidado o un ID ajeno no deberían mezclar datos de dos clientes. El
 - **En la base:** cada tabla del tenant lleva `organization_id`, y las relaciones usan claves foráneas compuestas. PostgreSQL rechaza, por ejemplo, una tarea de una organización que apunte a un proyecto de otra.
 - **En la aplicación:** la organización viaja en la URL, se valida contra una membresía activa y toda consulta filtra por ella.
 
-El control de acceso es global: toda ruta exige sesión salvo que se marque como pública, y toda ruta de una organización exige una membresía activa. Así, un endpoint nuevo nace protegido. Ver [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md).
+El control de acceso será global: toda ruta exigirá sesión salvo que se marque como pública, y toda ruta de una organización exigirá una membresía activa. Así, un endpoint nuevo nacerá protegido. Todavía no está implementado. Ver [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md).
 
 Las claves foráneas impiden relaciones cruzadas, pero no lecturas indebidas. Por eso se planifican tests E2E de aislamiento, y Row-Level Security queda como segunda capa para una etapa posterior. Ver [ADR-0001](docs/architecture/adr/0001-estrategia-multi-tenant.md).
 
@@ -27,7 +34,9 @@ La respuesta también cuida qué se revela: `404` si el recurso no existe o la p
 
 Un monolito modular se degrada si cualquier archivo puede importar cualquier otro. Las reglas definidas son que cada tabla tenga un solo módulo dueño, que un módulo solo importe la API pública de otro y que no haya ciclos.
 
-Está planificado que el CI rechace los cambios que importen archivos internos de otro módulo, creen ciclos o usen un módulo fuera del mapa de dependencias. También controlará que el código común no dependa de los módulos y que las reglas de dominio no dependan del framework ni de la base. La propiedad de las tablas no entra en ese control. La verificación [todavía está pendiente](docs/plan/tareas/T03-limites-modulos.md).
+`npm run lint:boundaries` lo verifica con 19 reglas de dependency-cruiser. Falla si un cambio importa archivos internos de otro módulo, crea un ciclo o usa un módulo fuera del mapa de dependencias. También controla que el código común no dependa de los módulos y que las reglas de dominio no dependan del framework ni de la base. Un segundo comando, `npm run test:boundaries`, comprueba con ejemplos que cada regla detecte lo que debe. El workflow de CI incluye ambos.
+
+Los módulos de negocio todavía no existen, así que las reglas quedan listas para cuando se agreguen. La propiedad de las tablas no entra en este control. Ver la [especificación](docs/plan/tareas/T03-limites-modulos.md).
 
 ### Baja transaccional de un miembro
 
@@ -67,7 +76,7 @@ Las responsabilidades de cada módulo, su estructura interna y el recorrido de a
 
 ## Modelo de datos
 
-Este es el núcleo del modelo. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan personas con equipos y proyectos, y equipos con proyectos.
+Este es el núcleo del modelo diseñado; ninguna de estas tablas está creada todavía. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan personas con equipos y proyectos, y equipos con proyectos.
 
 ```mermaid
 erDiagram
@@ -95,7 +104,7 @@ El modelo completo, con columnas, restricciones e índices, está en el [ERD y d
 
 ## Stack
 
-Tecnologías elegidas. Su incorporación es parte de la fase 0.
+Todas están incorporadas al proyecto.
 
 | Área | Elección |
 |---|---|
@@ -104,15 +113,121 @@ Tecnologías elegidas. Su incorporación es parte de la fase 0.
 | Datos | PostgreSQL 18, TypeORM |
 | Tests | Vitest, Testcontainers |
 | Límites entre módulos | dependency-cruiser |
-| Entrega | Docker, GitHub Actions |
+| Entrega | Docker, GitHub Actions (sin una ejecución correcta todavía) |
 
 Los motivos de las versiones están en el [plan de implementación](docs/plan/plan.md#versiones).
+
+## Puesta en marcha
+
+Los comandos son los mismos en Windows (PowerShell) y Linux.
+
+### Requisitos
+
+- Git.
+- Node.js 24, la versión que indica `.nvmrc`. Incluye npm.
+- Docker con Compose: Docker Desktop, o Docker Engine con su plugin. Tiene que estar abierto. Se probó con Docker 29 y Compose 5.
+- Los puertos 3000 (API) y 5433 (PostgreSQL) libres.
+
+### Pasos
+
+1. Cloná el repositorio e instalá las dependencias:
+
+   ```sh
+   git clone https://github.com/cesarrsegovia/projecthub.git
+   cd projecthub
+   npm ci
+   ```
+
+2. Creá tu `.env`. Los valores de ejemplo sirven para desarrollo sin cambiarlos:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+3. Levantá PostgreSQL y esperá a que esté listo:
+
+   ```sh
+   docker compose up -d --wait
+   ```
+
+4. Arrancá la API, que se reinicia al cambiar el código:
+
+   ```sh
+   npm run start:dev
+   ```
+
+No hace falta aplicar migraciones, porque todavía no hay ninguna.
+
+### Comprobar que funciona
+
+Abrí estas direcciones en el navegador:
+
+| Dirección | Resultado esperado |
+|---|---|
+| <http://localhost:3000/health/live> | `200` con `"status":"ok"`: el proceso responde. No depende de la base |
+| <http://localhost:3000/health/ready> | `200` con `"database":{"status":"up"}`. Si la base no contesta, `503` |
+| <http://localhost:3000/docs> | Documentación de la API con Swagger. No se publica con `NODE_ENV=production` |
+
+### Detener
+
+`Ctrl+C` detiene la API. `docker compose down` detiene la base y conserva los datos; `docker compose down -v` también los borra.
+
+## Comandos
+
+Todos necesitan `npm ci`. La última columna indica qué más hace falta.
+
+| Tema | Comando | Qué hace | Requisitos |
+|---|---|---|---|
+| Ejecución | `npm run start:dev` | Arranca la API y la reinicia al cambiar el código | `.env` y base levantada |
+| | `npm run build` | Compila en `dist/` | Ninguno |
+| | `npm run start:prod` | Arranca lo compilado | `build`, `.env` y base levantada |
+| Tests | `npm test` | Tests unitarios | Ninguno |
+| | `npm run test:integration` | Tests contra un PostgreSQL 18 propio, que crea y elimina | Docker abierto. No usa la base de desarrollo |
+| Calidad | `npm run lint` | ESLint | Ninguno |
+| | `npm run format:check` | Comprueba el formato con Prettier | Ninguno |
+| | `npm run typecheck` | Comprueba los tipos | Ninguno |
+| Límites | `npm run lint:boundaries` | Comprueba las dependencias entre módulos | Ninguno |
+| | `npm run test:boundaries` | Comprueba que las reglas detecten cada infracción | Ninguno |
+| Migraciones | `npm run migration:run` | Aplica las pendientes | `.env` y base levantada |
+| | `npm run migration:revert` | Revierte la última aplicada | `.env` y base levantada |
+| | `npm run migration:generate -- src/common/database/migrations/Nombre` | Crea una migración con las diferencias entre las entidades y la base | `.env`, base levantada y migraciones al día |
+| | `npm run migration:run:prod` | Aplica las pendientes desde `dist/` | `build`, `.env` y base levantada |
+
+Hoy `migration:run` y `migration:revert` terminan bien sin nada que hacer, y `migration:generate` falla con `No changes in database schema were found` porque no hay entidades. Toda migración generada se revisa a mano antes de aceptarla ([ADR-0003](docs/architecture/adr/0003-orm.md)).
+
+### Imagen Docker
+
+Construir la imagen solo requiere Docker. Para ejecutarla, este ejemplo usa la base de `docker compose up -d --wait` y se conecta a su red, donde PostgreSQL atiende como `postgres:5432`. El puerto 3000 tiene que estar libre: detené antes `start:dev`.
+
+```sh
+docker build -t projecthub .
+docker run -d --rm --name projecthub-api --network projecthub_default -p 3000:3000 -e DATABASE_URL=postgresql://projecthub:projecthub@postgres:5432/projecthub projecthub
+```
+
+La API responde en las mismas direcciones, salvo `/docs`, porque la imagen usa `NODE_ENV=production`. `docker logs projecthub-api` muestra sus logs y `docker stop projecthub-api` la detiene y elimina el contenedor.
+
+La imagen no aplica migraciones al arrancar. Se ejecutan aparte:
+
+```sh
+docker run --rm --network projecthub_default -e DATABASE_URL=postgresql://projecthub:projecthub@postgres:5432/projecthub projecthub npm run migration:run:prod
+```
+
+## Problemas frecuentes
+
+| Mensaje | Causa | Solución |
+|---|---|---|
+| `Bind for 127.0.0.1:5433 failed: port is already allocated` | Otro contenedor usa el puerto 5433 | Detené ese contenedor, o cambiá `5433` por otro puerto en `docker-compose.yml` y en `DATABASE_URL` de `.env` |
+| `failed to connect to the docker API` | Docker está cerrado | Abrí Docker y repetí el comando |
+| `Could not find a working container runtime strategy` | Los tests de integración no encuentran Docker | Abrí Docker y repetí el comando |
+| `Could not connect to the database (ECONNREFUSED)` | La base no está levantada o el puerto de `DATABASE_URL` no coincide | Ejecutá `docker compose up -d --wait` y revisá `.env` |
+| `DATABASE_URL is required` | Falta `.env` | Copialo de `.env.example` |
+| `EADDRINUSE: address already in use :::3000` | Otro proceso usa el puerto 3000 | Detenelo o cambiá `PORT` en `.env` |
 
 ## Hoja de ruta
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 0. Base | Esqueleto de la API, conexión a la base, límites entre módulos, Docker y CI | En curso |
+| 0. Base | Esqueleto de la API, conexión a la base, límites entre módulos, Docker y CI | Terminada, salvo la primera ejecución correcta del CI |
 | 1. Identidad | Registro, sesión y recuperación de contraseña | Pendiente |
 | 2. Organizaciones | Actividad, invitaciones, roles y tests de aislamiento | Pendiente |
 | 3. Trabajo | Equipos, proyectos y tareas, con tests de sus permisos | Pendiente |

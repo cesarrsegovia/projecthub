@@ -21,9 +21,28 @@ const HTTP_NOT_FOUND: number = HttpStatus.NOT_FOUND;
 const HTTP_INTERNAL_SERVER_ERROR: number = HttpStatus.INTERNAL_SERVER_ERROR;
 const ROUTE_NOT_FOUND_MESSAGE_PATTERN =
   /^Cannot ([A-Z]+) ((?:\/|https?:\/\/)[\s\S]*)$/;
+const SERVER_HTTP_EXCEPTION_LOG_MESSAGE = 'Internal HTTP exception';
+const UNHANDLED_EXCEPTION_LOG_MESSAGE = 'Unhandled exception';
+const DEFAULT_SERVER_ERROR_MESSAGE = 'Server error';
+const SERVER_ERROR_MESSAGES: ReadonlyMap<number, string> = new Map([
+  [HttpStatus.INTERNAL_SERVER_ERROR, 'Internal server error'],
+  [HttpStatus.BAD_GATEWAY, 'Bad gateway'],
+  [HttpStatus.SERVICE_UNAVAILABLE, 'Service unavailable'],
+  [HttpStatus.GATEWAY_TIMEOUT, 'Gateway timeout'],
+]);
+
+type ErrorDescription = Omit<ErrorResponseBody, 'requestId'>;
+
+function mapServerErrorMessage(statusCode: number): string {
+  return SERVER_ERROR_MESSAGES.get(statusCode) ?? DEFAULT_SERVER_ERROR_MESSAGE;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
 }
 
 function sanitizeNotFoundMessage(message: string): string {
@@ -39,6 +58,10 @@ function mapStatusToCode(statusCode: number): string {
   return typeof enumName === 'string' ? enumName : 'HTTP_ERROR';
 }
 
+function describeStatus(statusCode: number, message: string): ErrorDescription {
+  return { statusCode, code: mapStatusToCode(statusCode), message };
+}
+
 function normalizeUnknownError(exception: unknown): Error {
   if (exception instanceof Error) {
     return exception;
@@ -47,6 +70,48 @@ function normalizeUnknownError(exception: unknown): Error {
     return new Error(exception);
   }
   return new Error('Non-Error value thrown');
+}
+
+function describeHttpException(exception: HttpException): ErrorDescription {
+  const statusCode = exception.getStatus();
+  const response: unknown = exception.getResponse();
+  const payload = isRecord(response) ? response : { message: response };
+  const code = isNonEmptyString(payload['code'])
+    ? payload['code']
+    : mapStatusToCode(statusCode);
+
+  if (statusCode >= HTTP_INTERNAL_SERVER_ERROR) {
+    return { statusCode, code, message: mapServerErrorMessage(statusCode) };
+  }
+
+  const message = isNonEmptyString(payload['message'])
+    ? payload['message']
+    : exception.message;
+  return {
+    statusCode,
+    code,
+    message:
+      statusCode === HTTP_NOT_FOUND
+        ? sanitizeNotFoundMessage(message)
+        : message,
+    ...(exception instanceof ValidationException
+      ? { details: exception.details }
+      : {}),
+  };
+}
+
+function describeException(exception: unknown): ErrorDescription {
+  // Before HttpException: Nest wraps this error in one that quotes the body.
+  if (isMalformedJsonBodyError(exception)) {
+    return describeStatus(HttpStatus.BAD_REQUEST, MALFORMED_JSON_MESSAGE);
+  }
+  if (exception instanceof HttpException) {
+    return describeHttpException(exception);
+  }
+  return describeStatus(
+    HttpStatus.INTERNAL_SERVER_ERROR,
+    mapServerErrorMessage(HttpStatus.INTERNAL_SERVER_ERROR),
+  );
 }
 
 @Catch()
@@ -59,134 +124,19 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const req = http.getRequest<Request & { id?: unknown }>();
     const res = http.getResponse<Response>();
     const requestId = resolveRequestId(req, res);
+    const description = describeException(exception);
 
-    if (exception instanceof ValidationException) {
-      const body: ErrorResponseBody = {
-        statusCode: HttpStatus.BAD_REQUEST,
-        code: 'VALIDATION_ERROR',
-        message: 'Validation failed',
-        details: exception.details,
-        requestId,
-      };
-      res.status(HttpStatus.BAD_REQUEST).json(body);
-      return;
-    }
-
-    if (isMalformedJsonBodyError(exception)) {
-      const body: ErrorResponseBody = {
-        statusCode: HttpStatus.BAD_REQUEST,
-        code: mapStatusToCode(HttpStatus.BAD_REQUEST),
-        message: MALFORMED_JSON_MESSAGE,
-        requestId,
-      };
-      res.status(HttpStatus.BAD_REQUEST).json(body);
-      return;
-    }
-
-    if (exception instanceof HttpException) {
-      const statusCode = exception.getStatus();
-
-      if (statusCode === HTTP_INTERNAL_SERVER_ERROR) {
-        this.logger.error(
-          { err: exception, requestId },
-          'Internal HTTP exception',
-          GlobalExceptionFilter.name,
-        );
-        const body: ErrorResponseBody = {
-          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-          code: mapStatusToCode(HttpStatus.INTERNAL_SERVER_ERROR),
-          message: 'Internal server error',
-          requestId,
-        };
-        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json(body);
-        return;
-      }
-
-      const rawResponse = exception.getResponse();
-      const extracted = this.extractHttpExceptionPayload(
-        statusCode,
-        rawResponse,
-        exception.message,
+    if (description.statusCode >= HTTP_INTERNAL_SERVER_ERROR) {
+      this.logger.error(
+        { err: normalizeUnknownError(exception), requestId },
+        exception instanceof HttpException
+          ? SERVER_HTTP_EXCEPTION_LOG_MESSAGE
+          : UNHANDLED_EXCEPTION_LOG_MESSAGE,
+        GlobalExceptionFilter.name,
       );
-      const code = extracted.code;
-      const message =
-        statusCode === HTTP_NOT_FOUND
-          ? sanitizeNotFoundMessage(extracted.message)
-          : extracted.message;
-
-      if (statusCode >= 500) {
-        this.logger.error(
-          { err: exception, requestId },
-          message,
-          GlobalExceptionFilter.name,
-        );
-      }
-
-      const body: ErrorResponseBody = {
-        statusCode,
-        code,
-        message,
-        requestId,
-      };
-      res.status(statusCode).json(body);
-      return;
     }
 
-    const errorToLog = normalizeUnknownError(exception);
-    this.logger.error(
-      { err: errorToLog, requestId },
-      'Unhandled exception',
-      GlobalExceptionFilter.name,
-    );
-
-    const body: ErrorResponseBody = {
-      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-      code: mapStatusToCode(HttpStatus.INTERNAL_SERVER_ERROR),
-      message: 'Internal server error',
-      requestId,
-    };
-    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json(body);
-  }
-
-  private extractHttpExceptionPayload(
-    statusCode: number,
-    rawResponse: string | object,
-    fallbackMessage: string,
-  ): {
-    code: string;
-    message: string;
-  } {
-    if (typeof rawResponse === 'string') {
-      return {
-        code: mapStatusToCode(statusCode),
-        message: rawResponse,
-      };
-    }
-
-    if (isRecord(rawResponse)) {
-      const explicitCode =
-        typeof rawResponse['code'] === 'string' &&
-        rawResponse['code'].length > 0
-          ? rawResponse['code']
-          : mapStatusToCode(statusCode);
-
-      const rawMessage = rawResponse['message'];
-      if (typeof rawMessage === 'string' && rawMessage.length > 0) {
-        return {
-          code: explicitCode,
-          message: rawMessage,
-        };
-      }
-
-      return {
-        code: explicitCode,
-        message: fallbackMessage,
-      };
-    }
-
-    return {
-      code: mapStatusToCode(statusCode),
-      message: fallbackMessage,
-    };
+    const body: ErrorResponseBody = { ...description, requestId };
+    res.status(description.statusCode).json(body);
   }
 }

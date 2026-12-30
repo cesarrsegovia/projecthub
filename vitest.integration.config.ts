@@ -1,11 +1,10 @@
-import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+import unitConfig from './vitest.config.js';
 
 export default defineConfig({
+  ...unitConfig,
   test: {
-    environment: 'node',
-    globals: false,
-    root: './',
+    ...unitConfig.test,
     include: ['test/**/*.int-spec.ts'],
     globalSetup: ['./test/support/global-setup.ts'],
     setupFiles: [
@@ -16,24 +15,5 @@ export default defineConfig({
     fileParallelism: false,
     hookTimeout: 30_000,
     testTimeout: 30_000,
-    clearMocks: true,
-    restoreMocks: true,
   },
-  plugins: [
-    swc.vite({
-      module: { type: 'es6' },
-      jsc: {
-        target: 'es2024',
-        keepClassNames: true,
-        parser: {
-          syntax: 'typescript',
-          decorators: true,
-        },
-        transform: {
-          legacyDecorator: true,
-          decoratorMetadata: true,
-        },
-      },
-    }),
-  ],
 });

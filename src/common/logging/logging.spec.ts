@@ -1,52 +1,14 @@
-import { IncomingMessage, type ServerResponse } from 'node:http';
+import { IncomingMessage } from 'node:http';
 import { Socket } from 'node:net';
 import { format, inspect } from 'node:util';
 import { Test } from '@nestjs/testing';
 import { Logger, PinoLogger } from 'nestjs-pino';
 import pg from 'pg';
 import { EntityNotFoundError, QueryFailedError } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { captureStdout } from '../../../test/support/capture-stdout.js';
 import { AppConfigModule } from '../config/index.js';
-import {
-  LoggingModule,
-  MALFORMED_JSON_MESSAGE,
-  isMalformedJsonBodyError,
-  resolveRequestId,
-  serializeError,
-  serializeRequest,
-} from './index.js';
-
-const UUID_V4_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function createMockReqRes(headerValue?: string) {
-  const responseHeaders: Record<string, string> = {};
-  const socket = new Socket();
-  const req: IncomingMessage & {
-    id?: unknown;
-    originalUrl?: unknown;
-    query?: unknown;
-  } = new IncomingMessage(socket);
-  req.headers =
-    headerValue !== undefined ? { 'x-request-id': headerValue } : {};
-  req.url = '/projects?secretToken=abc123&page=2';
-  req.originalUrl = '/projects?secretToken=abc123&page=2';
-  req.method = 'GET';
-  req.query = { secretToken: 'abc123', page: '2' };
-
-  const res: Pick<ServerResponse, 'getHeader' | 'setHeader' | 'headersSent'> = {
-    headersSent: false,
-    getHeader(name: string) {
-      return responseHeaders[name.toLowerCase()];
-    },
-    setHeader(name: string, value: number | string | readonly string[]) {
-      responseHeaders[name.toLowerCase()] = String(value);
-      return this as unknown as ServerResponse;
-    },
-  };
-
-  return { req, res, responseHeaders };
-}
+import { LoggingModule } from './index.js';
 
 async function createRealLoggerWithCapturedStdout() {
   const previousEnv = { ...process.env };
@@ -56,21 +18,7 @@ async function createRealLoggerWithCapturedStdout() {
   process.env['DATABASE_URL'] =
     'postgresql://projecthub:projecthub@localhost:5433/projecthub';
 
-  const lines: string[] = [];
-  const stdoutSpy = vi
-    .spyOn(process.stdout, 'write')
-    .mockImplementation((chunk: string | Uint8Array): boolean => {
-      const text =
-        typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
-      for (const line of text.split('\n')) {
-        const trimmed = line.trim();
-        if (trimmed.length > 0) {
-          lines.push(trimmed);
-        }
-      }
-      return true;
-    });
-
+  const stdout = captureStdout();
   const moduleRef = await Test.createTestingModule({
     imports: [AppConfigModule, LoggingModule],
   }).compile();
@@ -78,88 +26,14 @@ async function createRealLoggerWithCapturedStdout() {
   return {
     logger: moduleRef.get(Logger),
     pinoLogger: await moduleRef.resolve(PinoLogger),
-    lines,
+    lines: stdout.lines,
     async cleanup() {
       await moduleRef.close();
-      stdoutSpy.mockRestore();
+      stdout.restore();
       process.env = previousEnv;
     },
   };
 }
-
-describe('logging utilities and serializers', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('respects a valid client x-request-id and replaces oversized or invalid ones', () => {
-    const valid = createMockReqRes('client-req_01.ok');
-    expect(resolveRequestId(valid.req, valid.res)).toBe('client-req_01.ok');
-    expect(valid.responseHeaders['x-request-id']).toBe('client-req_01.ok');
-
-    const tooLong = createMockReqRes('x'.repeat(129));
-    const replacedLong = resolveRequestId(tooLong.req, tooLong.res);
-    expect(replacedLong).toMatch(UUID_V4_REGEX);
-    expect(tooLong.responseHeaders['x-request-id']).toBe(replacedLong);
-
-    const invalidChars = createMockReqRes('invalid id with spaces');
-    const replacedInvalid = resolveRequestId(
-      invalidChars.req,
-      invalidChars.res,
-    );
-    expect(replacedInvalid).toMatch(UUID_V4_REGEX);
-    expect(invalidChars.responseHeaders['x-request-id']).toBe(replacedInvalid);
-  });
-
-  it('serializes request URL and referer header without query strings and omits req.query', () => {
-    const { req } = createMockReqRes('req-url-1');
-    req.id = 'req-url-1';
-    req.headers['referer'] =
-      'https://app.projecthub.local/invitations/accept?token=RefererSecretToken88&org=acme#confirm';
-
-    const serialized = serializeRequest(req);
-
-    expect(serialized.url).toBe('/projects');
-    expect(serialized.headers.referer).toBe(
-      'https://app.projecthub.local/invitations/accept',
-    );
-    expect('query' in serialized).toBe(false);
-    const json = JSON.stringify(serialized);
-    expect(json).not.toContain('secretToken');
-    expect(json).not.toContain('abc123');
-    expect(json).not.toContain('RefererSecretToken88');
-  });
-
-  it('sanitizes malformed JSON body parse errors without leaking body fragments', () => {
-    const parseErr = Object.assign(
-      new SyntaxError(
-        'Unexpected token \'S\', "SecretBodyFragment999" is not valid JSON',
-      ),
-      {
-        status: 400,
-        type: 'entity.parse.failed',
-        body: 'SecretBodyFragment999',
-      },
-    );
-
-    const serialized = serializeError(parseErr);
-
-    expect(serialized.message).toBe(MALFORMED_JSON_MESSAGE);
-    expect(JSON.stringify(serialized)).not.toContain('SecretBodyFragment999');
-  });
-
-  it('stops at a cycle of causes while looking for a malformed JSON error', () => {
-    // The getter ends the chain on its own, so a missing guard fails instead of hanging.
-    let reads = 0;
-    const cyclic = new Error('cyclic');
-    Object.defineProperty(cyclic, 'cause', {
-      get: () => (++reads < 1000 ? cyclic : undefined),
-    });
-
-    expect(isMalformedJsonBodyError(cyclic)).toBe(false);
-    expect(reads).toBe(1);
-  });
-});
 
 const SECRET = 'persona@ejemplo.com';
 
@@ -636,7 +510,9 @@ describe('error logging through the real logger', () => {
   });
 
   it('does not expose the headers of a logged request that carries an error', () => {
-    const { req } = createMockReqRes();
+    const req = new IncomingMessage(new Socket());
+    // Pino recognizes a request by its method, headers and socket.
+    req.method = 'GET';
     req.headers = { authorization: SECRET };
     req.rawHeaders = ['Authorization', SECRET];
     harness.pinoLogger.error(Object.assign(req, { err: new Error('x') }), 'm');

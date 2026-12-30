@@ -5,9 +5,7 @@ import {
   Injectable,
   Module,
   type INestApplication,
-  type NestApplicationOptions,
 } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Logger } from 'nestjs-pino';
 import request from 'supertest';
@@ -20,13 +18,15 @@ import {
   type EntityManager,
 } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { configureApp } from '../src/app.setup.js';
 import {
   DatabaseModule,
   TransactionRunner,
 } from '../src/common/database/index.js';
-import { captureStdout } from './support/capture-stdout.js';
+import {
+  captureStdout,
+  type CapturedStdout,
+} from './support/capture-stdout.js';
+import { createTestApp } from './support/create-test-app.js';
 
 const PROJECT_ID = '6f1f3c52-3c0b-4b8e-9d55-0f3c8f6d2a01';
 const SECRET_EMAIL = 'ana.reconocible@example.com';
@@ -141,7 +141,7 @@ describe('Database', () => {
   const originalEnv = { ...process.env };
   let app: INestApplication;
   let dataSource: DataSource;
-  let stdout: ReturnType<typeof captureStdout>;
+  let stdout: CapturedStdout;
 
   beforeEach(async () => {
     stdout = captureStdout();
@@ -149,14 +149,7 @@ describe('Database', () => {
     process.env['LOG_LEVEL'] = 'info';
     process.env['DATABASE_URL'] = inject('databaseUrl');
 
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule, TestFeatureModule],
-    }).compile();
-    const options: Readonly<NestApplicationOptions> = { bufferLogs: true };
-    app = moduleRef.createNestApplication(options);
-    configureApp(app);
-    await app.init();
-
+    app = await createTestApp(TestFeatureModule);
     dataSource = app.get(DataSource);
     await dataSource.query(`
       CREATE TABLE test_projects (
@@ -318,9 +311,7 @@ describe('Database', () => {
     expect(output).not.toContain('reconocible');
     expect(output).not.toMatch(/SELECT|INSERT|parameters|"query"/);
 
-    const records = stdout.lines.map(
-      (line) => JSON.parse(line) as Record<string, unknown>,
-    );
+    const records = stdout.records();
     const asErr = records.filter((record) => record['msg'] === 'as err');
     expect(asErr.map((record) => record['err'])).toMatchObject([
       { type: 'QueryFailedError', code: '22P02' },

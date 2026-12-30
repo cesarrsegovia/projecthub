@@ -1,19 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-export const REQUEST_ID_HEADER = 'x-request-id';
-
-export const REDACTED_HEADER_PATHS: string[] = [
-  'req.headers.authorization',
-  'req.headers.cookie',
-  'req.headers["set-cookie"]',
-  'res.headers.authorization',
-  'res.headers.cookie',
-  'res.headers["set-cookie"]',
-  'headers.authorization',
-  'headers.cookie',
-  'headers["set-cookie"]',
-];
+const REQUEST_ID_HEADER = 'x-request-id';
 
 const SAFE_REQUEST_ID_PATTERN = /^[\x21-\x7E]{1,128}$/;
 

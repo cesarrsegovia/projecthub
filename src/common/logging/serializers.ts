@@ -4,9 +4,12 @@ import type {
   OutgoingHttpHeaders,
   ServerResponse,
 } from 'node:http';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { isDatabaseError, toSafeDatabaseError } from './database-errors.js';
 
 export const MALFORMED_JSON_MESSAGE = 'Malformed JSON in request body';
+
+const HTTP_BAD_REQUEST: number = HttpStatus.BAD_REQUEST;
 
 export interface SerializedRequest {
   id: unknown;
@@ -53,19 +56,45 @@ function readProperty(source: object, key: string): unknown {
   }
 }
 
+function isJsonParseError(err: object): boolean {
+  if (readProperty(err, 'type') === 'entity.parse.failed') {
+    return true;
+  }
+  try {
+    return (
+      err instanceof SyntaxError &&
+      readProperty(err, 'status') === HTTP_BAD_REQUEST
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isBadRequestHttpException(err: object): boolean {
+  try {
+    return err instanceof HttpException && err.getStatus() === HTTP_BAD_REQUEST;
+  } catch {
+    return false;
+  }
+}
+
 export function isMalformedJsonBodyError(err: unknown): boolean {
-  const seen = new Set<object>();
-  let current = err;
+  if (!isObject(err)) {
+    return false;
+  }
+  if (isJsonParseError(err)) {
+    return true;
+  }
+  if (!isBadRequestHttpException(err)) {
+    return false;
+  }
+
+  const seen = new Set<object>([err]);
+  let current = readProperty(err, 'cause');
 
   while (isObject(current) && !seen.has(current)) {
     seen.add(current);
-    if (readProperty(current, 'type') === 'entity.parse.failed') {
-      return true;
-    }
-    if (
-      current instanceof SyntaxError &&
-      readProperty(current, 'status') === 400
-    ) {
+    if (isJsonParseError(current)) {
       return true;
     }
     current = readProperty(current, 'cause');
@@ -74,14 +103,9 @@ export function isMalformedJsonBodyError(err: unknown): boolean {
   return false;
 }
 
+/** Also removes the fragment. */
 export function stripQueryString(rawUrl: string | undefined): string {
-  if (typeof rawUrl !== 'string' || rawUrl.length === 0) {
-    return '';
-  }
-  const queryIndex = rawUrl.indexOf('?');
-  const withoutQuery = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
-  const hashIndex = withoutQuery.indexOf('#');
-  return hashIndex === -1 ? withoutQuery : withoutQuery.slice(0, hashIndex);
+  return rawUrl?.split(/[?#]/, 1)[0] ?? '';
 }
 
 function sanitizeRequestHeaders(
@@ -114,7 +138,7 @@ export function serializeRequest(
   const remotePort = req.socket.remotePort;
 
   return {
-    id: typeof req.id === 'function' ? (req.id as () => unknown)() : req.id,
+    id: req.id,
     method: req.method,
     url: stripQueryString(rawUrl),
     headers: sanitizeRequestHeaders(req.headers),

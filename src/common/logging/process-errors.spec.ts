@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import pg from 'pg';
 import pino from 'pino';
 import { QueryFailedError } from 'typeorm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLoggerOptions, installFatalErrorHandlers } from './index.js';
 
 const SECRET = 'persona@ejemplo.com';
@@ -22,14 +22,20 @@ function createHarness() {
       lines.push(line);
     },
   });
+  // Emitting on the real process would also reach Vitest's own handlers.
+  const events = new EventEmitter();
+  vi.spyOn(process, 'on').mockImplementation((event, listener) => {
+    events.on(event, listener);
+    return process;
+  });
+  const exit = vi
+    .spyOn(process, 'exit')
+    .mockImplementation(() => undefined as never);
   const flushes: Array<() => void> = [];
-  const target = Object.assign(new EventEmitter(), {
-    exit: vi.fn<(code: number) => void>(),
-    stdout: {
-      write: (_chunk: string, callback: () => void) => {
-        flushes.push(callback);
-      },
-    },
+  vi.spyOn(process.stdout, 'write').mockImplementation((_chunk, callback) => {
+    // The types only describe the overload with an encoding.
+    flushes.push(callback as unknown as () => void);
+    return true;
   });
   const flush = () => {
     flushes.splice(0).forEach((callback) => {
@@ -37,10 +43,15 @@ function createHarness() {
     });
   };
 
-  return { lines, logger, target, flush };
+  return { lines, logger, events, exit, flush };
 }
 
 describe('fatal error handlers', () => {
+  // A real exit timer left pending by a test would end Vitest's own process.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -51,10 +62,10 @@ describe('fatal error handlers', () => {
   ])(
     'logs %s as fatal and exits with code 1 once the line is flushed',
     (event, message) => {
-      const { lines, logger, target, flush } = createHarness();
-      installFatalErrorHandlers(() => logger, target);
+      const { lines, logger, events, exit, flush } = createHarness();
+      installFatalErrorHandlers(() => logger);
 
-      target.emit(event, createQueryError());
+      events.emit(event, createQueryError());
 
       expect(lines).toHaveLength(1);
       expect(JSON.parse(lines[0] ?? '')).toMatchObject({
@@ -63,19 +74,19 @@ describe('fatal error handlers', () => {
         err: { type: 'QueryFailedError', message: 'Database error' },
       });
       expect(lines[0]).not.toContain(SECRET);
-      expect(target.exit).not.toHaveBeenCalled();
+      expect(exit).not.toHaveBeenCalled();
 
       flush();
 
-      expect(target.exit.mock.calls).toEqual([[1]]);
+      expect(exit.mock.calls).toEqual([[1]]);
     },
   );
 
   it('logs a reason that is not an error', () => {
-    const { lines, logger, target } = createHarness();
-    installFatalErrorHandlers(() => logger, target);
+    const { lines, logger, events } = createHarness();
+    installFatalErrorHandlers(() => logger);
 
-    target.emit('unhandledRejection', undefined);
+    events.emit('unhandledRejection', undefined);
 
     expect(JSON.parse(lines[0] ?? '')).toMatchObject({
       err: { type: 'NonError', message: 'undefined' },
@@ -83,49 +94,38 @@ describe('fatal error handlers', () => {
   });
 
   it('ignores a second error while exiting', () => {
-    const { lines, logger, target, flush } = createHarness();
-    installFatalErrorHandlers(() => logger, target);
+    const { lines, logger, events, exit, flush } = createHarness();
+    installFatalErrorHandlers(() => logger);
 
-    target.emit('unhandledRejection', new Error('first'));
-    target.emit('uncaughtException', new Error('second'));
+    events.emit('unhandledRejection', new Error('first'));
+    events.emit('uncaughtException', new Error('second'));
     flush();
 
     expect(lines).toHaveLength(1);
-    expect(target.exit.mock.calls).toEqual([[1]]);
+    expect(exit.mock.calls).toEqual([[1]]);
   });
 
   it('exits even if logging throws', () => {
-    const { target, flush } = createHarness();
+    const { events, exit, flush } = createHarness();
     installFatalErrorHandlers(() => {
       throw new Error('logger failure');
-    }, target);
+    });
 
     expect(() =>
-      target.emit('uncaughtException', new Error('x')),
+      events.emit('uncaughtException', new Error('x')),
     ).not.toThrow();
     flush();
 
-    expect(target.exit.mock.calls).toEqual([[1]]);
+    expect(exit.mock.calls).toEqual([[1]]);
   });
 
   it('exits even if stdout never drains', () => {
-    vi.useFakeTimers();
-    const { logger, target } = createHarness();
-    installFatalErrorHandlers(() => logger, target);
+    const { logger, events, exit } = createHarness();
+    installFatalErrorHandlers(() => logger);
 
-    target.emit('uncaughtException', new Error('x'));
+    events.emit('uncaughtException', new Error('x'));
     vi.advanceTimersByTime(2_000);
 
-    expect(target.exit.mock.calls).toEqual([[1]]);
-  });
-
-  it('installs the handlers only once', () => {
-    const { logger, target } = createHarness();
-    const first = installFatalErrorHandlers(() => logger, target);
-    const second = installFatalErrorHandlers(() => logger, target);
-
-    expect(second).toBe(first);
-    expect(target.listenerCount('unhandledRejection')).toBe(1);
-    expect(target.listenerCount('uncaughtException')).toBe(1);
+    expect(exit.mock.calls).toEqual([[1]]);
   });
 });

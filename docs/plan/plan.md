@@ -37,7 +37,7 @@ flowchart LR
 | [T03](tareas/T03-limites-modulos.md) | Gemini Neon | Neon y Sonnet 5.6 | Con T02 y T04 |
 | [T04](tareas/T04-docker-ci.md) | Gemini Neon | Neon y Sonnet 5.6 | Con T02 y T03 |
 | [T05](tareas/T05-readme.md) | Opus 5.6 | Neon y Sonnet 5.6 | Primera entrega con T01; segunda después de T06 |
-| T06 Refactorización de la fase | A definir al llegar | Neon y Sonnet 5.6 | No |
+| [T06](tareas/T06-refactorizacion.md) | Opus 5.6; [correcciones](tareas/T06-correcciones.md), Gemini Carbon | Neon y Sonnet 5.6 | No |
 
 T01 instala todas las dependencias de la fase para que las otras no compitan por `package.json`.
 

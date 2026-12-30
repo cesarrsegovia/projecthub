@@ -44,25 +44,26 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 
 ### Fase 0: Base
 
-#### T05 — README y changelog (primera entrega)
+#### T05 — README y changelog
 
-2026-12-29 · Opus 5.6
+2026-12-29 y 2026-12-30 · Opus 5.6
 
 - README con el problema técnico, la arquitectura, el modelo de datos resumido, las decisiones, la hoja de ruta y el índice de la documentación.
 - Changelog con un punto de inserción por fase, para que varios agentes agreguen entradas sin pisarse.
-- El README separa lo hecho de lo planificado, porque la implementación recién empieza.
-- Limitación conocida: faltan los requisitos, la puesta en marcha y los comandos, que llegan con la segunda entrega, al cerrar T04.
+- La segunda entrega suma la puesta en marcha, los comandos con sus requisitos, el uso de la imagen Docker y los problemas frecuentes. Los comandos son los mismos en Windows y Linux, y se probaron en una copia limpia.
+- El README separa lo hecho de lo planificado: la base técnica está, y las funciones de negocio, sus tablas y sus migraciones siguen pendientes.
+- Limitación conocida: el workflow de CI todavía no se ejecutó con éxito en GitHub, y el README lo dice. Los comandos de Docker Compose y la construcción de la imagen se probaron solo en Windows.
 
 #### T01 — Esqueleto de la aplicación
 
-2026-12-30 · Gemini Carbon; saneamiento de logs, Opus 5.6; cierre, Sonnet 5.6
+2026-12-30 · Gemini Carbon; saneamiento de logs, Opus 5.6; cierre, Sonnet 5.6; ajustes de 5xx y DATABASE_URL, Gemini Neon
 
-- API base en NestJS 12 (ESM) y TypeScript 6.0 estricto con validación de entorno al arranque sin exponer valores, filtro global de errores uniforme (incluidos 404 de rutas inexistentes sin query string ni desbordes ante ciclos en causas de error), validación global de DTOs, `GET /health/live`, Swagger fuera de producción y cierre ordenado.
+- API base en NestJS 12 (ESM) y TypeScript 6.0 estricto con validación de entorno al arranque sin exponer valores (recortando espacios en los extremos de `DATABASE_URL`), filtro global de errores uniforme (mensajes fijos en respuesta y texto de log para toda excepción HTTP 5xx preservando `statusCode`, `code` y `requestId`, además de 404 de rutas inexistentes sin query string ni desbordes ante ciclos en causas de error), validación global de DTOs, `GET /health/live`, Swagger fuera de producción y cierre ordenado.
 - Logging HTTP JSON montado antes del lector de cuerpo y de Swagger para que todo request —incluidos 400 por JSON inválido, 413 por tamaño y `/docs`— emita una única línea con `x-request-id`, sin query string en la URL ni en `referer` y sin fragmentos del cuerpo, ocultando cabeceras sensibles.
 - Los errores de base de datos (`QueryFailedError`, `EntityNotFoundError` y `DatabaseError` de `pg`), reconocidos por clase, definen su propia forma segura con `toJSON`: mensaje fijo con el código SQLSTATE, marcos del stack y nombres del esquema, sin consulta, parámetros ni valores. Así quedan cubiertos en cualquier clave, anidados y en el contexto de loggers hijos. Sin SQLSTATE, solo conservan el mensaje los textos fijos de timeout y conexión de `pg` y `pg-pool`. Los demás errores conservan sus datos como argumento, en `err` o en el primer nivel del objeto (no a cualquier profundidad), con causas y errores internos hasta 10 niveles. Una llamada de log no falla por un campo que no se puede serializar, y en ese caso conserva el error saneado. La excepción es un getter que lanza en la raíz de un objeto pasado al `Logger` de Nest: ahí la llamada sí falla.
 - Una promesa rechazada sin manejar, una excepción no capturada o un fallo de `bootstrap` quedan como una línea `fatal` saneada y terminan el proceso con código 1.
 - Configuradas las herramientas de calidad y pruebas de la fase 0 (ESLint con chequeo de tipos estricto, Prettier en LF y Vitest con SWC separando unitarios e integración, con precarga de `@nestjs/platform-express` en los tests de configuración para que la primera carga no cuente en su tiempo) junto con las dependencias y scripts acordados, incluido `migration:run:prod` sobre JavaScript compilado.
-- Limitación conocida: no se pueden sanear un texto ya armado (`error.message` o `error.stack` pasados como string) ni una copia del error (`{ ...error }`), por lo que hay que registrar siempre el objeto de error. `util.inspect.custom` cubre `console.log` y la consola de arranque de Nest, pero Node lo ignora al imprimir un error no capturado (de ahí los manejadores de `main.ts`, que no cubren lo que ocurra antes de instalarlos) y `console.dir` también. Tampoco cubre los caminos donde Nest pasa `error.stack` como texto: si un hook de cierre falla con un error de base de datos, el mensaje original queda en `context` de la línea de log, y `@nestjs/typeorm` lo haría al reintentar la conexión con un error que `connectDataSource` no reemplace. Los scripts `migration:*` quedan declarados pero dependen de la fuente de datos y conexión real a PostgreSQL que agrega T02.
+- Limitación conocida: no se pueden sanear un texto ya armado (`error.message` o `error.stack` pasados como string) ni una copia del error (`{ ...error }`), por lo que hay que registrar siempre el objeto de error. `util.inspect.custom` cubre `console.log` y la consola de arranque de Nest, pero Node lo ignora al imprimir un error no capturado (de ahí los manejadores de `main.ts`, que no cubren lo que ocurra antes de instalarlos) y `console.dir` también. Tampoco cubre los caminos donde Nest pasa `error.stack` como texto: si un hook de cierre falla con un error de base de datos, el mensaje original queda en `context` de la línea de log, y `@nestjs/typeorm` lo haría al reintentar la conexión con un error que `connectDataSource` no reemplace.
 
 #### T04 — Imagen Docker y CI
 
@@ -72,7 +73,7 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 - Se incorporó `tini` como `ENTRYPOINT` en forma exec para garantizar el reenvío de `SIGTERM` al proceso Node y un cierre ordenado coherente con los shutdown hooks de NestJS (que reenvían la señal al propio PID).
 - Workflow de CI para `push` a `main` y pull requests con permisos de solo lectura (`contents: read`), cancelación de ejecuciones previas por rama, caché de npm y cuatro trabajos en paralelo (calidad, tests unitarios, tests de integración y build de imagen sin publicación) con acciones oficiales fijadas a su versión mayor verificada (`actions/checkout@v7`, `actions/setup-node@v7`, `docker/setup-buildx-action@v4` y `docker/build-push-action@v7`).
 - Tras las revisiones, el usuario `node` no puede modificar `dist`, `node_modules` ni `package.json`, `.dockerignore` excluye `.env` y sus variantes en cualquier carpeta, y el trabajo de calidad del CI ejecuta también `test:boundaries`.
-- Limitación conocida: la ejecución real del workflow en GitHub Actions queda sin verificar localmente (se validó el YAML, los scripts referenciados y las versiones de las acciones), y el contenedor se verificó sin conexión a PostgreSQL por estar pendiente T02.
+- Limitación conocida: la ejecución real del workflow en GitHub Actions queda sin verificar localmente (se validó el YAML, los scripts referenciados y las versiones de las acciones). El contenedor se verificó después con PostgreSQL, una vez terminada T02.
 
 #### T03 — Límites entre módulos
 
@@ -95,6 +96,17 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 - Los tests de integración usan un PostgreSQL 18 propio por ejecución, con las migraciones aplicadas y vaciado antes de cada test. Uno de ellos rechaza columnas migradas con fecha sin zona horaria.
 - Limitación conocida: la CLI de migraciones muestra las consultas, sus parámetros y los errores de PostgreSQL sin sanear, por lo que una migración no debe contener datos sensibles.
 - Para el despliegue: algunos poolers, como PgBouncer, pueden rechazar los límites que se envían al conectar (`statement_timeout` e `idle_in_transaction_session_timeout`), y un proceso largo necesita ampliarlos.
+
+#### T06 — Refactorización de la fase 0
+
+2026-12-30 · Opus 5.6; correcciones, Gemini Carbon
+
+- El filtro global de errores arma la respuesta en un solo lugar, en vez de repetirla en cinco ramas, y la validación del entorno usa una función por tipo de variable. La refactorización no cambió respuestas, códigos ni mensajes: se compararon el código anterior y el nuevo con miles de entradas. Las correcciones posteriores sí cambian un caso, el del JSON mal formado que se describe abajo.
+- El manejo de errores fatales perdió el proceso inyectable y el registro de instalaciones, que solo usaban los tests. Ahora los tests simulan el `process` real, y se quitó el caso que comprobaba una doble instalación que no ocurre: `main.ts` instala los manejadores una sola vez.
+- Los `index.ts` de `src/common` exportan solo lo que se usa fuera de su carpeta.
+- Los tests comparten la captura de logs y el arranque de la aplicación, y los de logging quedaron separados por tema. La configuración de Vitest para integración extiende la de unitarios.
+- Solo se trata como cuerpo JSON mal formado el propio error del lector de JSON o una excepción HTTP 400 que lo lleve en su cadena de causas (que sigue respondiendo 400 y saneándose entera porque la envoltura de Nest cita el cuerpo); cualquier otra excepción con esa causa conserva su estado, se registra si es 5xx y en el log mantiene su tipo, mensaje y stack reemplazando únicamente la causa de JSON sin fragmentos del cuerpo.
+- Quitada una exportación interna sin uso en el formateo de errores de validación, y sumados los tests del recorte de espacios en `PORT` y de la eliminación del fragmento (`#...`) sin query string en la URL y en `referer`.
 
 <!-- insertar: Fase 0 -->
 

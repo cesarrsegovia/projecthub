@@ -3,7 +3,10 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/app.setup.js';
-import { captureStdout } from './support/capture-stdout.js';
+import {
+  captureStdout,
+  type CapturedStdout,
+} from './support/capture-stdout.js';
 import { DatabaseProxy } from './support/database-proxy.js';
 
 describe('Health endpoints', () => {
@@ -11,7 +14,7 @@ describe('Health endpoints', () => {
   let proxy: DatabaseProxy;
   let app: INestApplication;
   let server: Server;
-  let stdout: ReturnType<typeof captureStdout>;
+  let stdout: CapturedStdout;
 
   beforeEach(async () => {
     stdout = captureStdout();
@@ -52,14 +55,12 @@ describe('Health endpoints', () => {
     expect(down.body).toEqual({
       statusCode: 503,
       code: 'SERVICE_UNAVAILABLE',
-      message: 'Service Unavailable Exception',
+      message: 'Service unavailable',
       requestId: 'req-ready-down',
     });
     await request(server).get('/health/live').expect(200);
 
-    const records = stdout.lines.map(
-      (line) => JSON.parse(line) as Record<string, unknown>,
-    );
+    const records = stdout.records();
     const findLog = (message: string) =>
       records.find((record) => record['msg'] === message);
     // The connection that was idle in the pool when the database went down.

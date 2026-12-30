@@ -19,7 +19,7 @@ export class ValidationException extends BadRequestException {
   }
 }
 
-export function formatValidationErrors(
+function formatValidationErrors(
   errors: ValidationError[],
   parentPath = '',
 ): ValidationFieldError[] {

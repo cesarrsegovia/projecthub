@@ -3,14 +3,13 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  AppConfigModule,
-  AppConfigService,
   DEFAULT_LOG_LEVEL,
   DEFAULT_NODE_ENV,
   DEFAULT_PORT,
   EnvValidationError,
   validateEnv,
-} from './index.js';
+} from './env.validation.js';
+import { AppConfigModule, AppConfigService } from './index.js';
 
 describe('validateEnv', () => {
   const validDatabaseUrl =
@@ -47,6 +46,43 @@ describe('validateEnv', () => {
       LOG_LEVEL: DEFAULT_LOG_LEVEL,
       DATABASE_URL: 'postgres://user:pass@127.0.0.1:5433/projecthub_test',
     });
+  });
+
+  it('trims leading and trailing whitespace from DATABASE_URL', () => {
+    const withLeading = validateEnv({
+      DATABASE_URL: `  ${validDatabaseUrl}`,
+    });
+    expect(withLeading.DATABASE_URL).toBe(validDatabaseUrl);
+
+    const withTrailing = validateEnv({
+      DATABASE_URL: `${validDatabaseUrl}  `,
+    });
+    expect(withTrailing.DATABASE_URL).toBe(validDatabaseUrl);
+
+    const withBoth = validateEnv({
+      DATABASE_URL: `  ${validDatabaseUrl}  `,
+    });
+    expect(withBoth.DATABASE_URL).toBe(validDatabaseUrl);
+  });
+
+  it('trims leading and trailing whitespace from PORT and returns it as a number', () => {
+    const withLeading = validateEnv({
+      DATABASE_URL: validDatabaseUrl,
+      PORT: '  4000',
+    });
+    expect(withLeading.PORT).toBe(4000);
+
+    const withTrailing = validateEnv({
+      DATABASE_URL: validDatabaseUrl,
+      PORT: '4000  ',
+    });
+    expect(withTrailing.PORT).toBe(4000);
+
+    const withBoth = validateEnv({
+      DATABASE_URL: validDatabaseUrl,
+      PORT: '  4000  ',
+    });
+    expect(withBoth.PORT).toBe(4000);
   });
 
   it('fails naming DATABASE_URL when it is missing or blank', () => {

@@ -15,7 +15,10 @@ import {
 } from 'vitest';
 import { createApp } from '../src/app.setup.js';
 import { TransactionRunner } from '../src/common/database/index.js';
-import { captureStdout } from './support/capture-stdout.js';
+import {
+  captureStdout,
+  type CapturedStdout,
+} from './support/capture-stdout.js';
 import { DatabaseProxy } from './support/database-proxy.js';
 
 const QUERY_TIMEOUT_MS = 1_000;
@@ -35,7 +38,7 @@ describe('Database timeouts', () => {
   const originalEnv = { ...process.env };
   let proxy: DatabaseProxy;
   let app: INestApplication | undefined;
-  let stdout: ReturnType<typeof captureStdout>;
+  let stdout: CapturedStdout;
 
   beforeEach(async () => {
     stdout = captureStdout();
@@ -118,9 +121,7 @@ describe('Database timeouts', () => {
     proxy.freezeCurrent();
     await request(server).get('/health/ready').expect(503);
 
-    const records = stdout.lines.map(
-      (line) => JSON.parse(line) as Record<string, unknown>,
-    );
+    const records = stdout.records();
     expect(
       records.filter(
         (record) => record['msg'] === 'Database readiness check failed',
