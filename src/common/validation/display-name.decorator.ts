@@ -3,25 +3,31 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { Matches, ValidateIf } from 'class-validator';
 import { CodePointLength } from './code-point-length.decorator.js';
+import { IsPlainText } from './plain-text.decorator.js';
 import { IsWellFormedString } from './well-formed-string.decorator.js';
 
-const NAME_MAX_LENGTH = 100;
+const DISPLAY_NAME_MAX_LENGTH = 100;
 // Unicode counts as letters some fillers that are not visible, like U+3164.
 const VISIBLE_LETTER_OR_NUMBER_PATTERN =
   /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}]/u;
 
+interface DisplayNameFieldOptions {
+  readonly optional?: boolean;
+}
+
 /**
- * Validates a first or last name and leaves it trimmed. An optional one can be
- * left out, but not sent as `null`, which `@IsOptional()` would accept.
+ * Validates a visible name (such as a person's or an organization's) and leaves
+ * it trimmed. An optional one can be left out, but not sent as `null`, which
+ * `@IsOptional()` would accept.
  */
-export function PersonNameField(
+export function DisplayNameField(
   example: string,
-  { optional = false }: { optional?: boolean } = {},
+  { optional = false }: DisplayNameFieldOptions = {},
 ): PropertyDecorator {
   return applyDecorators(
     ApiProperty({
       minLength: 1,
-      maxLength: NAME_MAX_LENGTH,
+      maxLength: DISPLAY_NAME_MAX_LENGTH,
       example,
       required: !optional,
     }),
@@ -31,8 +37,9 @@ export function PersonNameField(
     Transform(({ value }: { value: unknown }) =>
       typeof value === 'string' ? value.trim() : value,
     ),
-    CodePointLength(1, NAME_MAX_LENGTH),
+    CodePointLength(1, DISPLAY_NAME_MAX_LENGTH),
     IsWellFormedString(),
+    IsPlainText(),
     Matches(VISIBLE_LETTER_OR_NUMBER_PATTERN, {
       message: '$property must have at least one letter or number',
     }),

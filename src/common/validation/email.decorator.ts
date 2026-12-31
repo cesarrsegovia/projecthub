@@ -6,7 +6,7 @@ import {
   EMAIL_MAX_LENGTH,
   isDeliverableEmail,
   normalizeEmail,
-} from '../../../../common/email/index.js';
+} from '../email/index.js';
 
 /** Validates an email, only with visible ASCII, and leaves it normalized. */
 export function EmailField(): PropertyDecorator {

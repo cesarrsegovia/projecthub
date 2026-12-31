@@ -2,6 +2,9 @@ import type { Response, Test } from 'supertest';
 import type { DataSource } from 'typeorm';
 import { vi } from 'vitest';
 
+/** For `sendWhileHolding()`: every write in an organization waits for it. */
+export const LOCK_ORGANIZATIONS = 'SELECT 1 FROM "organizations" FOR UPDATE';
+
 /** Resolves when `count` connections are waiting for locks held by others. */
 export async function waitForLock(
   dataSource: DataSource,
@@ -24,20 +27,25 @@ export async function waitForLock(
 }
 
 /**
- * Sends the requests while another transaction holds the users, and commits its
- * `changes` once all of them are waiting.
+ * Runs `lock` in another transaction, sends the requests, and commits its
+ * `changes` once all of them are waiting. Each request is sent when the
+ * previous one is already in the queue, so they get the lock in that order.
  */
-export async function sendDuringLock(
+export async function sendWhileHolding(
   dataSource: DataSource,
+  lock: string,
   changes: readonly string[],
   ...calls: Array<() => Test>
 ): Promise<Response[]> {
   const other = dataSource.createQueryRunner();
   await other.startTransaction();
   try {
-    await other.query('SELECT 1 FROM "users" FOR UPDATE');
-    const responses = calls.map((call) => call().then((response) => response));
-    await waitForLock(dataSource, calls.length);
+    await other.query(lock);
+    const responses: Array<Promise<Response>> = [];
+    for (const call of calls) {
+      responses.push(call().then((response) => response));
+      await waitForLock(dataSource, responses.length);
+    }
     for (const statement of changes) {
       await other.query(statement);
     }
@@ -49,4 +57,18 @@ export async function sendDuringLock(
     }
     await other.release();
   }
+}
+
+/** `sendWhileHolding()` the lock of the users. */
+export function sendDuringLock(
+  dataSource: DataSource,
+  changes: readonly string[],
+  ...calls: Array<() => Test>
+): Promise<Response[]> {
+  return sendWhileHolding(
+    dataSource,
+    'SELECT 1 FROM "users" FOR UPDATE',
+    changes,
+    ...calls,
+  );
 }

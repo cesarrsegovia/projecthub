@@ -2,27 +2,27 @@
 
 ProjectHub es un SaaS de gestión de proyectos para organizaciones que trabajan con equipos, proyectos y tareas. Varias organizaciones comparten la misma plataforma, y una persona puede pertenecer a más de una. Forma parte de un portfolio de arquitecturas backend; esta es la del monolito modular, con NestJS y PostgreSQL.
 
-**Estado:** están terminados el diseño, la base técnica y la identidad de las personas ([fases 0 y 1](#hoja-de-ruta)).
+**Estado:** están terminados el diseño, la base técnica, la identidad de las personas y las organizaciones ([fases 0 a 2](#hoja-de-ruta)).
 
-- **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker. De la [fase 1](docs/plan/plan.md#fase-1) están el registro, el inicio y cierre de sesión, la recuperación y el cambio de contraseña, el perfil y el control de acceso por sesión.
-- **Pendiente:** organizaciones, equipos, proyectos y tareas, con sus tablas. Tampoco hay frontend: la API se prueba desde Swagger.
+- **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker. De la [fase 1](docs/plan/plan.md#fase-1) están el registro, el inicio y cierre de sesión, la recuperación y el cambio de contraseña, el perfil y el control de acceso por sesión. De la [fase 2](docs/plan/plan.md#fase-2), las organizaciones con sus miembros, roles, invitaciones por correo y registro de actividad.
+- **Pendiente:** equipos, proyectos y tareas, con sus tablas, y la baja de miembros. Tampoco hay frontend: la API se prueba desde Swagger.
 
 Para levantarlo, ver [Puesta en marcha](#puesta-en-marcha).
 
 ## Desafíos técnicos
 
-De estos cuatro, hoy están implementados la verificación de los límites entre módulos y, del aislamiento, el control de acceso por sesión. El resto describe el diseño aprobado.
+De estos cinco, hoy están implementados el aislamiento entre organizaciones, los permisos del nivel organización, las operaciones simultáneas y la verificación de los límites entre módulos. Los permisos de proyecto y la baja describen el diseño aprobado.
 
 ### Aislamiento entre organizaciones
 
-Un `WHERE` olvidado o un ID ajeno no deberían mezclar datos de dos clientes. El diseño combina dos defensas:
+Un `WHERE` olvidado o un ID ajeno no deberían mezclar datos de dos clientes. Se combinan dos defensas:
 
-- **En la base:** cada tabla del tenant lleva `organization_id`, y las relaciones usan claves foráneas compuestas. PostgreSQL rechaza, por ejemplo, una tarea de una organización que apunte a un proyecto de otra.
+- **En la base:** cada tabla del tenant lleva `organization_id`, y las relaciones usan claves foráneas compuestas. PostgreSQL rechaza, por ejemplo, una invitación emitida por alguien que solo es miembro de otra.
 - **En la aplicación:** la organización viaja en la URL, se valida contra una membresía activa y toda consulta filtra por ella.
 
-El control de acceso es global: toda ruta exige sesión salvo que se marque como pública, así que un endpoint nuevo nace protegido. En la fase 2, toda ruta de una organización exigirá además una membresía activa. Ver [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md).
+El control de acceso es global: toda ruta exige sesión salvo que se marque como pública, así que un endpoint nuevo nace protegido. Toda ruta de una organización exige además una membresía activa. Ver [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md).
 
-Las claves foráneas impiden relaciones cruzadas, pero no lecturas indebidas. Por eso se planifican tests E2E de aislamiento, y Row-Level Security queda como segunda capa para una etapa posterior. Ver [ADR-0001](docs/architecture/adr/0001-estrategia-multi-tenant.md).
+Las claves foráneas impiden relaciones cruzadas, pero no lecturas indebidas. Por eso un test recorre todas las rutas registradas y las llama con una persona de otra organización, con un miembro dado de baja y con un ID inexistente: las tres tienen que dar el mismo `404`. Otro prueba los cuatro roles en cada ruta, contra una tabla escrita a mano. Agregar una ruta sin declararla hace fallar los tests. Row-Level Security queda como segunda capa para una etapa posterior. Ver [ADR-0001](docs/architecture/adr/0001-estrategia-multi-tenant.md).
 
 ### Permisos en dos niveles
 
@@ -30,13 +30,19 @@ Cada persona tiene un rol en la organización (Owner, Admin, Project Manager o M
 
 La respuesta también cuida qué se revela: `404` si el recurso no existe o la persona no puede verlo, `403` si puede verlo pero no hacer esa acción, y `409` si tiene permiso pero el proyecto está archivado. Ver la [matriz de permisos](docs/domain/permisos.md).
 
+### Operaciones simultáneas
+
+Dos Owners que se quitan el rol en el mismo instante podrían dejar la organización sin ninguno, y una invitación podría aceptarse justo mientras se revoca. Para evitarlo, toda escritura en una organización bloquea primero su fila y vuelve a leer lo que necesita: rol, membresía e invitación. Quien pierde el permiso mientras espera no guarda su cambio.
+
+El costo es que las escrituras de una misma organización se hacen de a una. Las lecturas no esperan.
+
 ### Límites entre módulos
 
 Un monolito modular se degrada si cualquier archivo puede importar cualquier otro. Las reglas definidas son que cada tabla tenga un solo módulo dueño, que un módulo solo importe la API pública de otro y que no haya ciclos.
 
 `npm run lint:boundaries` lo verifica con 19 reglas de dependency-cruiser. Falla si un cambio importa archivos internos de otro módulo, crea un ciclo o usa un módulo fuera del mapa de dependencias. También controla que el código común no dependa de los módulos y que las reglas de dominio no dependan del framework ni de la base. Un segundo comando, `npm run test:boundaries`, comprueba con ejemplos que cada regla detecte lo que debe. El workflow de CI incluye ambos.
 
-Por ahora solo existe el módulo `identity`; las reglas ya contemplan los demás. La propiedad de las tablas no entra en este control. Ver la [especificación](docs/plan/tareas/T03-limites-modulos.md).
+Por ahora existen los módulos `identity`, `organizations` y `activity`; las reglas ya contemplan los demás. La propiedad de las tablas no entra en este control. Ver la [especificación](docs/plan/tareas/T03-limites-modulos.md).
 
 ### Baja transaccional de un miembro
 
@@ -76,7 +82,7 @@ Las responsabilidades de cada módulo, su estructura interna y el recorrido de a
 
 ## Modelo de datos
 
-Este es el núcleo del modelo diseñado; de estas tablas, por ahora solo está creada `users`. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan personas con equipos y proyectos, y equipos con proyectos.
+Este es el núcleo del modelo diseñado; de estas tablas, por ahora están creadas `users`, `organizations` y `organization_memberships`. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan personas con equipos y proyectos, y equipos con proyectos.
 
 ```mermaid
 erDiagram
@@ -99,7 +105,7 @@ El modelo completo, con columnas, restricciones e índices, está en el [ERD y d
 |---|---|---|
 | [ADR-0001](docs/architecture/adr/0001-estrategia-multi-tenant.md): base y esquema compartidos | Evita multiplicar migraciones y operación por cada cliente | `organization_id` se repite en las tablas hijas y el aislamiento de lectura depende de la aplicación |
 | [ADR-0002](docs/architecture/adr/0002-politica-de-borrado.md): borrado según la entidad | Conserva el historial y permite anonimizar los datos personales | Las consultas deben excluir lo archivado y lo borrado |
-| [ADR-0003](docs/architecture/adr/0003-orm.md): TypeORM sin sincronización automática | Admite las FK compuestas, los `CHECK` y el bloqueo de filas que usa el modelo | Algunos índices se escriben en SQL y las migraciones se revisan a mano |
+| [ADR-0003](docs/architecture/adr/0003-orm.md): TypeORM sin sincronización automática | Admite las FK compuestas, los `CHECK` y el bloqueo de filas que usa el modelo | Las consultas y algunos índices se escriben en SQL, y las migraciones se revisan a mano |
 | [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md): control de acceso global | Un olvido en un módulo no deja una ruta expuesta | Hace falta un test que recorra las rutas y detecte las públicas no previstas |
 | [ADR-0005](docs/architecture/adr/0005-sesion.md): sesión en la base, con cookie | Cerrar una sesión tiene efecto inmediato y no hay claves de firma ni rotación | Una consulta más por request, y el frontend debe compartir dominio con la API |
 
@@ -191,7 +197,7 @@ Abrí estas direcciones en el navegador:
 | <http://localhost:3000/docs> | Documentación de la API con Swagger, para probar las rutas. No se publica con `NODE_ENV=production` |
 | <http://localhost:8025> | Mailpit: los correos que envía la API en desarrollo, que no salen a internet |
 
-Fuera del navegador, por ejemplo con `curl` o Postman, los `POST` y `PATCH` deben enviar la cabecera `Origin` con el valor de `APP_URL`. Sin ella, la API responde `403` ([ADR-0005](docs/architecture/adr/0005-sesion.md)).
+Fuera del navegador, por ejemplo con `curl` o Postman, los `POST`, `PATCH` y `DELETE` deben enviar la cabecera `Origin` con el valor de `APP_URL`. Sin ella, la API responde `403` ([ADR-0005](docs/architecture/adr/0005-sesion.md)).
 
 ### Probar el recorrido
 
@@ -201,6 +207,10 @@ Desde <http://localhost:3000/docs>:
 2. Pedí recuperar la contraseña con `POST /auth/forgot-password` y abrí el correo en <http://localhost:8025>.
 3. El enlace del correo apunta a la pantalla de un frontend que todavía no existe. Copiá lo que sigue a `#token=` y envialo con la contraseña nueva a `POST /auth/reset-password`. El enlace dura 30 minutos y sirve una sola vez.
 4. Recuperar la contraseña cierra todas las sesiones. Volvé a entrar con `POST /auth/login`.
+5. Creá una organización con `POST /organizations` y copiá su `id`. Quedás como Owner.
+6. Invitá a otra dirección con `POST /organizations/{organizationId}/invitations` y el rol `MEMBER`. En Mailpit, copiá del enlace lo que sigue a `#token=`. Dura 7 días.
+7. Mirá la invitación con `POST /invitations/preview`. Después creá una cuenta con el email invitado, lo que reemplaza tu sesión en el navegador, y aceptá con `POST /invitations/accept`.
+8. `GET /organizations` muestra la organización con tu rol nuevo. Si volvés a entrar como Owner, `GET /organizations/{organizationId}/activity` cuenta lo que pasó.
 
 ### Detener
 
@@ -235,10 +245,10 @@ Construir la imagen solo requiere Docker. Para ejecutarla, este ejemplo usa la b
 
 ```sh
 docker build -t projecthub .
-docker run -d --rm --name projecthub-api --network projecthub_default -p 3000:3000 -e APP_URL=http://localhost:5173 -e SMTP_URL=smtp://mailpit:1025 -e MAIL_FROM=no-reply@projecthub.localhost -e DATABASE_URL=postgresql://projecthub:projecthub@postgres:5432/projecthub projecthub
+docker run -d --rm --stop-timeout 15 --name projecthub-api --network projecthub_default -p 3000:3000 -e APP_URL=http://localhost:5173 -e SMTP_URL=smtp://mailpit:1025 -e MAIL_FROM=no-reply@projecthub.localhost -e DATABASE_URL=postgresql://projecthub:projecthub@postgres:5432/projecthub projecthub
 ```
 
-La API responde en las mismas direcciones, salvo `/docs`, porque la imagen usa `NODE_ENV=production`. `docker logs projecthub-api` muestra sus logs y `docker stop projecthub-api` la detiene y elimina el contenedor.
+La API responde en las mismas direcciones, salvo `/docs`, porque la imagen usa `NODE_ENV=production`. `docker logs projecthub-api` muestra sus logs y `docker stop projecthub-api` la detiene y elimina el contenedor. Al detenerse, la API termina de enviar los correos en curso, que pueden tardar hasta 8 segundos: `--stop-timeout 15` le da ese margen.
 
 La imagen no aplica migraciones al arrancar. Se ejecutan aparte:
 
@@ -263,7 +273,7 @@ docker run --rm --network projecthub_default -e DATABASE_URL=postgresql://projec
 |---|---|---|
 | 0. Base | Esqueleto de la API, conexión a la base, límites entre módulos, Docker y CI | Terminada |
 | 1. Identidad | Registro, sesión, recuperación de contraseña y perfil | Terminada |
-| 2. Organizaciones | Actividad, invitaciones, roles y tests de aislamiento | Pendiente |
+| 2. Organizaciones | Actividad, invitaciones, roles y tests de aislamiento | Terminada |
 | 3. Trabajo | Equipos, proyectos y tareas, con tests de sus permisos | Pendiente |
 | 4. Cierre funcional | Baja transaccional, eliminación de cuenta, resumen y tests del resto de los permisos | Pendiente |
 | 5. Portfolio | Despliegue, diagramas C4 y demo | Pendiente |

@@ -177,4 +177,118 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 
 <!-- insertar: Fase 1 -->
 
+### Fase 2: Organizaciones
+
+#### T13 — Base de organizaciones
+
+2026-12-31 · Gemini Carbon
+
+- Migración reversible de las tablas `organizations`, `organization_memberships`, `invitations` y `activity_logs` (sin `project_id`), con todas las restricciones `CHECK`, `UNIQUE`, claves foráneas simples y compuestas `ON DELETE RESTRICT` e índices del ERD, sincronizada sin diferencias con las entidades de `organizations` y `activity` (claves foráneas entre módulos declaradas por nombre con `@ForeignKey` y `select: false` en `tokenHash`).
+- La función `set_updated_at()` y sus triggers `BEFORE UPDATE` asignan `now()` a `updated_at` en todo `UPDATE` de `users`, `organizations`, `organization_memberships` e `invitations`, eliminando las asignaciones manuales en `identity`; revertir la migración quita las tablas, la función y los cuatro triggers sin afectar los usuarios existentes.
+- `ActivityModule` exporta `ActivityService` para registrar hechos de la forma `recurso.hecho` con autor miembro o `null` (sistema) y metadatos escalares opcionales dentro de la transacción recibida, sin operaciones de edición ni borrado.
+- Los tokens secretos, los decoradores de validación (`IsWellFormedString`, `CodePointLength`, `EmailField`) y la regla de nombre visible generalizada (`DisplayNameField`) pasaron a `src/common/` con sus pruebas unitarias.
+- Cerrados los pendientes de la fase 1: `Cache-Control: no-store` se fija de manera global en toda respuesta HTTP (incluidos errores, `404`, rechazos de guards y sondas de salud), las columnas de `UserProfile` se definen en un solo mapa tipado compartido por los repositorios de `identity`, la respuesta `429` devuelve el mensaje `Too many requests`, y la política en `change-password` nombra `newPassword`.
+- Limitación conocida: las rutas, casos de uso y control de acceso por organización, miembros, invitaciones y consulta paginada de actividad corresponden a T14–T18; `project_id` en `activity_logs` queda para la fase 3.
+
+#### T13 — Correcciones
+
+2026-12-31 · Gemini Neon
+
+- `set_updated_at()` asigna `now()` incondicionalmente en cada `UPDATE`, ignorando cualquier valor explícito de `updated_at`; los tests que preparan fechas pasadas deshabilitan el trigger dentro de una transacción de preparación y comprueban que los valores explícitos se descartan.
+- Quitada la validación en ejecución de `metadata` en `activity` junto con sus tests, ya que el tipo `ActivityMetadata` garantiza valores simples y documenta la prohibición de datos personales (ADR-0002); se mantiene la validación de `action`.
+- Eliminados la redefinición redundante de `errorMessage` en `RateLimitGuard`, la rama inalcanzable de `updateActiveNames` (con contrato documentado de al menos un nombre), las constantes `*_VIOLATION`, la opción `maxLength` de `DisplayNameField` y los tests que fijaban listas exactas de exportaciones de `organizations` o métodos de `ActivityService` (conservando que no se exporten entidades).
+- Reincorporado el caso `ProjectHub-García-9` al test de `change-password` junto con los casos agregados.
+
+#### T14 — Organizaciones y control de acceso
+
+2026-12-31 · Opus 5.6
+
+- Se pueden crear, listar, ver, renombrar, archivar y restaurar organizaciones. Quien crea una queda como Owner, y cada cambio y su registro de actividad se guardan en la misma transacción. Repetir el mismo nombre no registra nada.
+- Toda ruta con `:organizationId` exige una membresía activa y responde, en este orden, `404`, `403` o `409`. Las escrituras bloquean la organización y repiten la comprobación dentro de la transacción, con la misma función de decisión, así que quien pierde el rol o la membresía en ese instante no guarda el cambio.
+- La aplicación no arranca si un decorador de organización está en una ruta sin `:organizationId`, porque ahí el guard no actúa y la restricción no tendría efecto.
+- Los listados comparten una paginación por cursor que ordena por fecha e `id` y conserva los microsegundos de PostgreSQL. Mis organizaciones salen de la más antigua a la más nueva.
+- El `slug` sale del nombre y no cambia al renombrar. Si está ocupado lleva un sufijo aleatorio, y la base se recorta para que el total no pase de 50 caracteres.
+- Limitación conocida: un ID con codificación de URL inválida, como `%ZZ`, responde `400` en lugar de `404`, porque Express lo rechaza antes de los guards. Es igual para cualquier organización, así que no revela nada.
+
+#### T14 — Correcciones
+
+2026-12-31 · Opus 5.6
+
+- Cada ruta de escritura con `:organizationId` se prueba sola, con un cuerpo válido de la tabla de roles: rechaza la organización archivada, espera su bloqueo, vuelve a comprobar el acceso y acepta los mismos roles en el guard y en el caso de uso. Una ruta nueva sin su fila, o sin el cuerpo que necesita, hace fallar los tests.
+- Una sola función de paginación entrega las columnas de posición, la condición, el orden, el límite y los parámetros, en ambas direcciones, para que un listado no pueda combinarlos mal.
+- Toda transacción que escribe en una organización la bloquea primero. Hay un bloqueo que no exige membresía, para responder invitaciones, y las transacciones piden `READ COMMITTED` de forma explícita porque la relectura depende de eso.
+- La actividad se fecha al registrarse y no al empezar la transacción, así que su orden coincide con el de los cambios.
+- Los nombres de personas y organizaciones rechazan caracteres de control, saltos de línea y marcas de dirección del texto; siguen valiendo los emojis compuestos y los alfabetos de derecha a izquierda. El `slug` conserva las ligaduras y las letras de ancho completo.
+- Limitación conocida: la regla de nombres no revisa los que ya estaban guardados.
+
+#### T15 — Consulta de actividad
+
+2026-12-31 · Sonnet 5.6
+
+- Owner y Admin pueden consultar la actividad de su organización en `GET /organizations/:organizationId/activity`, también cuando está archivada; Project Manager y Member reciben `403`.
+- La lista va de lo más nuevo a lo más viejo con la paginación común por cursor, así que la actividad que entra entre una página y la siguiente no desplaza las filas. El cursor de otra organización solo aporta una posición.
+- Cada elemento identifica al autor por su ID, sin nombre, para que `activity` no dependa de `identity`.
+- Limitación conocida: no hay filtros por acción, fecha o autor, ni actividad por proyecto. El uso del índice por organización y fecha se comprobó con `EXPLAIN` sobre datos de prueba, no con volúmenes reales.
+
+#### T16 — Miembros y roles
+
+2026-12-31 · Opus 5.6
+
+- Cualquier miembro puede listar los miembros activos de su organización, del más antiguo al más nuevo, con nombre, email, rol y fecha de ingreso. Los datos personales salen de un servicio de solo lectura de `identity`, con una sola consulta por página.
+- Un Owner puede dar cualquier rol a cualquiera, incluido él mismo. Un Admin solo mueve entre Project Manager y Member a quien ya tiene uno de esos roles. La regla es una función pura, que también servirá para invitar.
+- Siempre queda al menos un Owner activo, aunque dos se quiten el rol a la vez: los Owners se cuentan con la organización bloqueada, y si no quedaría ninguno responde `409 LAST_OWNER`.
+- Cada cambio queda en la actividad con el rol anterior y el nuevo. Pedir el rol que ya tiene responde `200` y no registra nada.
+- Limitación conocida: dar de baja a un miembro y salir de la organización quedan para la fase 4.
+- Dos tests ajustados: el del índice público de `identity` comprueba que no se exporten entidades ni repositorios, y el del hash de tokens ya no falla al azar.
+
+#### T17 — Emitir invitaciones
+
+2026-12-31 · Opus 5.6
+
+- Owner y Admin pueden invitar por email, listar las invitaciones pendientes (también las vencidas), reenviarlas y revocarlas. Un Admin solo gestiona las de Project Manager y Member, con la misma regla que los cambios de rol. Nadie se invita como Owner.
+- Hay una sola invitación pendiente por email y organización, aunque se creen dos a la vez: lo decide el índice único. No se puede invitar a un miembro activo, pero sí a uno dado de baja.
+- El enlace vence a los 7 días y solo viaja en el correo: la base guarda su hash, y ni las respuestas, ni los logs, ni la actividad lo contienen. Reenviar lo reemplaza y renueva el plazo.
+- El correo sale en segundo plano después de guardar, así que una falla del servidor de correo no deshace la invitación. No nombra a la organización ni a quien invita, para que nadie use ProjectHub para mandar textos propios a terceros.
+- Ajustes de la revisión de T15 y T16: los valores de `metadata` en la actividad ya no admiten `null`, y se quitaron una constante de roles y una exportación de `identity` que no se usaban.
+- Limitación conocida: ver, aceptar y rechazar una invitación quedan para T18, así que el enlace todavía no tiene respuesta en la API. Si el correo falla, solo queda en el log: quien invita no recibe un aviso.
+
+#### T17 — Correcciones
+
+2026-12-31 · Opus 5.6
+
+- Una misma invitación se puede reenviar hasta 5 veces por hora, la reenvíe quien la reenvíe, además del límite de 30 por usuario. Protege la casilla de quien la recibe. La cuenta es por organización e invitación, sin distinguir mayúsculas, para que nadie agote el límite de una invitación ajena desde otra organización.
+- Nuevos tests comprueban que no sale ningún correo si la transacción falla al final, que el rol de quien actúa se lee después del bloqueo y que las escrituras de invitaciones no alcanzan a otra organización.
+- Los tests de concurrencia envían cada pedido cuando el anterior ya está en cola, así que cada caso prueba siempre el mismo orden y exige un resultado exacto.
+
+#### T18 — Responder invitaciones
+
+2026-12-31 · Opus 5.6
+
+- Con el enlace del correo se puede ver una invitación sin iniciar sesión, y aceptarla o rechazarla con una sesión del email invitado. El token viaja siempre en el cuerpo, y uno vencido, reemplazado, usado o inexistente responde el mismo `404`.
+- Aceptar crea la membresía, o reactiva la de quien fue dado de baja, con el rol invitado y una fecha de ingreso nueva. A quien ya es miembro activo no le cambia nada y responde `409`.
+- Aceptar y rechazar bloquean la organización y después la invitación, y vuelven a comprobar todo: si mientras esperan se revoca, se reenvía, vence o se archiva la organización, no se guarda nada.
+- Al aceptar o rechazar con otra cuenta, la respuesta es `403` y no revela el email invitado ni si la organización está archivada; verla con el enlace sí. Con la organización archivada nadie puede responder; si se restaura, la invitación vuelve a servir mientras no venza.
+- Limitación conocida: ver la invitación con el enlace sí muestra el email invitado, y ese email no se verifica al registrarse. Quien consiga el enlace antes de que exista la cuenta puede registrarse con ese email y aceptar.
+
+#### T18 — Correcciones
+
+2026-12-31 · Opus 5.6
+
+- Al cambiar el rol de un miembro se revocan, en la misma transacción, las invitaciones pendientes que respalda y que con el rol nuevo no podría emitir, también las vencidas (RN-13). Cada una queda en la actividad con el motivo. La operación es reutilizable, para la baja de un miembro en la fase 4.
+- Quien reenvía una invitación pasa a respaldarla: es el nombre que ve quien la recibe, y de su rol depende que siga en pie.
+- Un `@RateLimit()` sin ningún límite falla al cargar la aplicación. Un límite por recurso en una ruta sin parámetros responde `500` en lugar de contar a todos juntos.
+- Nuevos tests comprueban que las operaciones de aceptar y rechazar no alcanzan a otra organización, y que la fecha de ingreso sigue el orden en que se guardan las membresías.
+- Limitación conocida: las invitaciones que alguien dejó pendientes al perder permisos antes de este cambio no se revocan solas. No se avisa a quien había recibido una invitación revocada: su enlace responde `404`.
+
+#### T19 — Refactorización de cierre de la fase 2
+
+2026-12-31 · Opus 5.6
+
+- Los casos de uso de `organizations` se agrupan por tema: los de invitaciones y los de miembros tienen su carpeta dentro de `application/`, y en la raíz quedan los de la organización y lo que comparten todos. Antes eran 26 archivos en una sola lista, con los de invitaciones intercalados. Los errores propios de invitaciones se separaron de los de acceso.
+- `activity` y `common/validation` dejan de exportar tipos, una constante y un decorador que nadie importaba.
+- Los tests comparten el recorrido de páginas, la lectura de la actividad y de Swagger, la comprobación de errores y el bloqueo de organizaciones, que estaban copiados en varios archivos. Un listado que no termina ahora falla con un mensaje propio.
+- No cambian el comportamiento, los contratos, los mensajes ni la migración, y no se quitó ningún test.
+
+<!-- insertar: Fase 2 -->
+
 <!-- nuevas fases -->

@@ -4,9 +4,9 @@ import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.setup.js';
 import { DEFAULT_APP_URL } from '../src/common/config/env.validation.js';
+import { hashSecretToken } from '../src/common/tokens/index.js';
 import { PasswordHasher } from '../src/modules/identity/application/password-hasher.js';
-import { hashSecretToken } from '../src/modules/identity/application/secret-token.js';
-import { LENGTH_VIOLATION } from '../src/modules/identity/domain/password-policy.js';
+import { lengthViolation } from '../src/modules/identity/domain/password-policy.js';
 import {
   captureStdout,
   type CapturedStdout,
@@ -238,7 +238,7 @@ describe('Register, login and logout', () => {
         expect(response.status).toBe(400);
         expect(response.body).toMatchObject({
           code: 'VALIDATION_ERROR',
-          details: [{ field: 'password', constraints: [LENGTH_VIOLATION] }],
+          details: [{ field: 'password', constraints: [lengthViolation()] }],
         });
       });
       expect(longest).toBeLessThanOrEqual(1024);

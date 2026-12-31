@@ -74,16 +74,49 @@ Decisiones de la fase:
 | Correo | SMTP; Mailpit en desarrollo. El proveedor real se elige en la fase 5 |
 | Fuerza bruta | Límites en memoria. Con más de una instancia hará falta un almacén compartido |
 
-### A decidir antes de la fase 2
+## Fase 2
 
-`identity` es el modelo para los demás módulos. De sus revisiones quedan estas preguntas:
+```mermaid
+flowchart LR
+    T13[T13 Base] --> T14[T14 Organizaciones y acceso]
+    T14 --> T15[T15 Consulta de actividad]
+    T14 --> T16[T16 Miembros y roles]
+    T15 --> T17[T17 Emitir invitaciones]
+    T16 --> T17
+    T17 --> T18[T18 Responder invitaciones]
+    T18 --> T19[T19 Refactorización y README]
+```
 
-- **Consultas:** `identity` usa SQL a mano. ¿Todo así, o el repositorio de TypeORM para altas y ediciones simples?
-- **`updated_at`:** con SQL a mano, cada `UPDATE` tiene que asignarlo. ¿Regla escrita o trigger?
-- **`Cache-Control: no-store`:** hoy lo configura cada módulo. ¿Pasa a ser global?
-- **Columnas repetidas:** el perfil se lee en dos repositorios con la misma lista, y TypeScript no avisa si a una le falta un campo.
-- **Detalles menores:** la respuesta `429` dice `ThrottlerException: Too Many Requests`, un nombre interno, y en `change-password` el texto del error dice `password` aunque el campo sea `newPassword`.
-- **Invitaciones:** sin emails verificados, no se listan solo por coincidir el email ([ADR-0004](../architecture/adr/0004-control-de-acceso-global.md)).
+| Tarea | Implementa | Revisan | Paralelo |
+|---|---|---|---|
+| [T13](tareas/T13-base-organizaciones.md) | Gemini Carbon; [correcciones](tareas/T13-correcciones.md), Gemini Neon | Neon y Sonnet 5.6 | No |
+| [T14](tareas/T14-organizaciones.md) | Opus 5.6 (Gemini sin cuota), también las [correcciones](tareas/T14-correcciones.md) | Sonnet 5.6 y Opus 5.6 | No |
+| [T15](tareas/T15-actividad.md) | Sonnet 5.6 (Gemini sin cuota) | Sonnet 5.6 y Opus 5.6 | Con T16 |
+| [T16](tareas/T16-miembros.md) | Opus 5.6 (Gemini sin cuota) | Sonnet 5.6 y Opus 5.6 | Con T15 |
+| [T17](tareas/T17-emitir-invitaciones.md) | Opus 5.6 (Gemini sin cuota), también las [correcciones](tareas/T17-correcciones.md) | Sonnet 5.6 y Opus 5.6 | No |
+| [T18](tareas/T18-responder-invitaciones.md) | Opus 5.6 (Gemini sin cuota), también las [correcciones](tareas/T18-correcciones.md) | Sonnet 5.6 y Opus 5.6 | No |
+| [T19](tareas/T19-refactorizacion.md) | Opus 5.6 | Sonnet 5.6, dos agentes | No |
+
+Decisiones de la fase:
+
+| Tema | Decisión |
+|---|---|
+| Consultas | SQL a mano en todos los módulos ([ADR-0003](../architecture/adr/0003-orm.md)) |
+| Aceptar una invitación | Solo con el enlace del correo, que vence a los 7 días, y con una sesión del mismo email. No hay lista de invitaciones recibidas |
+| `slug` | Automático a partir del nombre. No cambia al renombrar |
+| Listados | Paginados por cursor |
+| Dar de baja a un miembro o salir | Fase 4, con `offboarding`. Hasta entonces no se puede |
+| Invitaciones de quien pierde permisos | Se revocan (RN-13), para que nadie deje preparada una vuelta |
+| `updated_at` | Lo actualiza un trigger |
+| `Cache-Control: no-store` | Global |
+
+### A tener en cuenta en las próximas fases
+
+- **Fase 3:** `organizations` es el modelo a seguir. `activity_logs` suma `project_id`, su FK y su índice, junto con `projects`.
+- **Fase 3:** `archived_at` y `accepted_at` usan la hora de inicio de la transacción, y `joined_at` y la actividad, la hora real. Unificar.
+- **Fase 4:** la baja revoca las invitaciones que respaldaba el miembro (RN-13), con la operación que ya existe.
+- **Fase 5:** al desplegar, dar al menos 15 segundos para detener la API; elegir el proveedor de correo y evaluar un tope de correos por destinatario. Hoy una casilla puede recibir unas 30 invitaciones por hora de una misma persona.
+- **Sin fecha:** verificar emails. Hasta entonces, quien tenga el enlace de una invitación puede crear la cuenta con ese email y aceptarla.
 
 ## Versiones
 

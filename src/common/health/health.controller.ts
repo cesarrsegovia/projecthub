@@ -22,7 +22,8 @@ export class HealthController {
   ) {}
 
   @Get('live')
-  @HealthCheck()
+  // `configureApp` already sets `Cache-Control: no-store` on every response.
+  @HealthCheck({ noCache: false })
   @ApiOperation({ summary: 'Liveness probe' })
   checkLiveness(): Promise<HealthCheckResult> {
     return this.health.check([]);
@@ -44,7 +45,7 @@ export class HealthController {
       },
     },
   })
-  @HealthCheck()
+  @HealthCheck({ noCache: false })
   @ApiOperation({ summary: 'Readiness probe' })
   checkReadiness(): Promise<HealthCheckResult> {
     return this.health.check([() => this.database.check()]);

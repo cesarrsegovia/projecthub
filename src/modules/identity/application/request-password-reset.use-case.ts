@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { BackgroundTasks } from '../../../common/background/index.js';
 import { TransactionRunner } from '../../../common/database/index.js';
+import {
+  generateSecretToken,
+  hashSecretToken,
+} from '../../../common/tokens/index.js';
 import { PasswordResetTokensRepository } from '../persistence/password-reset-tokens.repository.js';
 import { UsersRepository } from '../persistence/users.repository.js';
 import { PasswordMailer } from './password-mailer.js';
-import { generateSecretToken, hashSecretToken } from './secret-token.js';
 
 @Injectable()
 export class RequestPasswordResetUseCase {

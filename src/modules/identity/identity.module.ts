@@ -1,10 +1,5 @@
-import {
-  Module,
-  type MiddlewareConsumer,
-  type NestModule,
-} from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import type { NextFunction, Request, Response } from 'express';
 import { BackgroundModule } from '../../common/background/index.js';
 import { DatabaseModule } from '../../common/database/index.js';
 import { MailModule } from '../../common/mail/index.js';
@@ -19,6 +14,7 @@ import { RequestPasswordResetUseCase } from './application/request-password-rese
 import { ResetPasswordUseCase } from './application/reset-password.use-case.js';
 import { SessionStarter } from './application/session-starter.js';
 import { UpdateProfileUseCase } from './application/update-profile.use-case.js';
+import { UserDirectoryService } from './application/user-directory.service.js';
 import { AuthController } from './http/auth.controller.js';
 import { MeController } from './http/me.controller.js';
 import { SessionCookieService } from './http/session-cookie.service.js';
@@ -56,18 +52,9 @@ import { UsersRepository } from './persistence/users.repository.js';
     SessionStarter,
     SessionsRepository,
     UpdateProfileUseCase,
+    UserDirectoryService,
     UsersRepository,
   ],
-  exports: [SessionGuard],
+  exports: [SessionGuard, UserDirectoryService],
 })
-export class IdentityModule implements NestModule {
-  // Not `@Header()`: Nest does not apply it to the answers of a guard or error.
-  configure(consumer: MiddlewareConsumer): void {
-    consumer
-      .apply((_req: Request, res: Response, next: NextFunction) => {
-        res.setHeader('Cache-Control', 'no-store');
-        next();
-      })
-      .forRoutes(AuthController, MeController);
-  }
-}
+export class IdentityModule {}

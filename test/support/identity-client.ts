@@ -43,10 +43,18 @@ export class IdentityClient {
     return this.write('patch', path, body, token);
   }
 
-  me(token: string): request.Test {
+  delete(path: string, token?: string): request.Test {
+    return this.write('delete', path, undefined, token);
+  }
+
+  get(path: string, token: string): request.Test {
     return request(this.server)
-      .get('/me')
+      .get(path)
       .set('Cookie', `${SESSION_COOKIE}=${token}`);
+  }
+
+  me(token: string): request.Test {
+    return this.get('/me', token);
   }
 
   login(email = ANA.email, password = PASSWORD, token?: string): request.Test {
@@ -63,9 +71,9 @@ export class IdentityClient {
   }
 
   private write(
-    method: 'post' | 'patch',
+    method: 'post' | 'patch' | 'delete',
     path: string,
-    body: object,
+    body: object | undefined,
     token: string | undefined,
   ): request.Test {
     const call = request(this.server)

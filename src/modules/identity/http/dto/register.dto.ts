@@ -1,6 +1,8 @@
-import { EmailField } from './email.decorator.js';
+import {
+  DisplayNameField,
+  EmailField,
+} from '../../../../common/validation/index.js';
 import { NewPasswordField } from './new-password.decorator.js';
-import { PersonNameField } from './person-name.decorator.js';
 
 export class RegisterDto {
   @EmailField()
@@ -9,9 +11,9 @@ export class RegisterDto {
   @NewPasswordField()
   password!: string;
 
-  @PersonNameField('Ana')
+  @DisplayNameField('Ana')
   firstName!: string;
 
-  @PersonNameField('García')
+  @DisplayNameField('García')
   lastName!: string;
 }

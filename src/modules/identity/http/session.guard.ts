@@ -10,7 +10,7 @@ import {
   setAuthenticatedUser,
   unauthenticatedException,
 } from '../../../common/access/index.js';
-import { hashSecretToken } from '../application/secret-token.js';
+import { hashSecretToken } from '../../../common/tokens/index.js';
 import { SessionsRepository } from '../persistence/sessions.repository.js';
 import { SessionCookieService } from './session-cookie.service.js';
 

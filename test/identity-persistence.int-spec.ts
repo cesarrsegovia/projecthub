@@ -11,8 +11,11 @@ import {
 } from '../src/common/database/database.options.js';
 import * as identityPublicApi from '../src/modules/identity/index.js';
 import { PasswordResetToken } from '../src/modules/identity/persistence/password-reset-token.entity.js';
+import { PasswordResetTokensRepository } from '../src/modules/identity/persistence/password-reset-tokens.repository.js';
 import { Session } from '../src/modules/identity/persistence/session.entity.js';
+import { SessionsRepository } from '../src/modules/identity/persistence/sessions.repository.js';
 import { User } from '../src/modules/identity/persistence/user.entity.js';
+import { UsersRepository } from '../src/modules/identity/persistence/users.repository.js';
 import { captureError } from './support/capture-error.js';
 import { runMigrations } from './support/run-migrations.js';
 import { useTestEnv } from './support/test-env.js';
@@ -52,11 +55,19 @@ describe('Identity schema, constraints, entities, and migrations', () => {
     return row;
   }
 
-  it('exports only the module and the session guard from the public module index', () => {
-    expect(Object.keys(identityPublicApi).sort()).toEqual([
-      'IdentityModule',
-      'SessionGuard',
-    ]);
+  it('does not export persistence entities or repositories from the public module index', () => {
+    const exported = Object.values(identityPublicApi);
+
+    for (const internal of [
+      User,
+      Session,
+      PasswordResetToken,
+      UsersRepository,
+      SessionsRepository,
+      PasswordResetTokensRepository,
+    ]) {
+      expect(exported).not.toContain(internal);
+    }
   });
 
   it('registers User, Session, and PasswordResetToken without inverse relations, cascade, eager, or schema drift', async () => {

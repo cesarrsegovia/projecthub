@@ -1,9 +1,9 @@
-import { PersonNameField } from './person-name.decorator.js';
+import { DisplayNameField } from '../../../../common/validation/index.js';
 
 export class UpdateProfileDto {
-  @PersonNameField('Ana', { optional: true })
+  @DisplayNameField('Ana', { optional: true })
   firstName?: string;
 
-  @PersonNameField('García', { optional: true })
+  @DisplayNameField('García', { optional: true })
   lastName?: string;
 }

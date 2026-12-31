@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { COMMON_PASSWORDS } from './common-passwords.js';
 import {
-  COMMON_VIOLATION,
+  commonViolation,
   findPasswordViolations,
-  LENGTH_VIOLATION,
+  lengthViolation,
   normalizePassword,
-  PERSONAL_DATA_VIOLATION,
-  REPEATED_BLOCK_VIOLATION,
+  personalDataViolation,
+  repeatedBlockViolation,
 } from './password-policy.js';
 
 const OWNER = {
@@ -23,7 +23,7 @@ describe('Password policy', () => {
   it('has at least 100 common passwords that the minimum length does not reject', () => {
     expect(COMMON_PASSWORDS.size).toBeGreaterThanOrEqual(100);
     for (const password of COMMON_PASSWORDS) {
-      expect(check(password)).toContain(COMMON_VIOLATION);
+      expect(check(password)).toContain(commonViolation());
     }
   });
 
@@ -37,13 +37,13 @@ describe('Password policy', () => {
     ['14 emojis (28 UTF-16 units)', '😀😁😂🤣😃😄😅😆😉😊😋😎😍😘', false],
     ['14 characters after NFC (15 before)', 'sol-verde-9-xe\u0301', false],
   ])('measures %s', (_case, password, valid) => {
-    expect(check(password)).toEqual(valid ? [] : [LENGTH_VIOLATION]);
+    expect(check(password)).toEqual(valid ? [] : [lengthViolation()]);
   });
 
   // Each of these characters takes 6 UTF-16 units decomposed: the maximum.
   it.each([
-    [128, [REPEATED_BLOCK_VIOLATION]],
-    [129, [LENGTH_VIOLATION]],
+    [128, [repeatedBlockViolation()]],
+    [129, [lengthViolation()]],
   ])('measures %i decomposed characters after NFC', (length, expected) => {
     const password = '\u{16D6A}'.repeat(length).normalize('NFD');
     expect(password).toHaveLength(length * 6);
@@ -61,7 +61,7 @@ describe('Password policy', () => {
     normalize.mockRestore();
 
     expect(calls).toBe(0);
-    expect(violations).toEqual([LENGTH_VIOLATION]);
+    expect(violations).toEqual([lengthViolation()]);
     expect(normalized === password).toBe(true);
   });
 
@@ -70,7 +70,7 @@ describe('Password policy', () => {
   });
 
   it('rejects a common password in any case, without quoting it', () => {
-    expect(check('CorrectHorseBatteryStaple')).toEqual([COMMON_VIOLATION]);
+    expect(check('CorrectHorseBatteryStaple')).toEqual([commonViolation()]);
   });
 
   it.each([
@@ -81,7 +81,7 @@ describe('Password policy', () => {
     ['x7k9x7k9x7k9x7k', true],
     ['x7k9qx7k9qx7k9q', false],
   ])('checks the repetition of a block in %s', (password, rejected) => {
-    expect(check(password)).toEqual(rejected ? [REPEATED_BLOCK_VIOLATION] : []);
+    expect(check(password)).toEqual(rejected ? [repeatedBlockViolation()] : []);
   });
 
   it.each([
@@ -96,7 +96,7 @@ describe('Password policy', () => {
     'checks what is left without personal data in %s',
     (password, rejected) => {
       expect(check(password)).toEqual(
-        rejected ? [PERSONAL_DATA_VIOLATION] : [],
+        rejected ? [personalDataViolation()] : [],
       );
     },
   );
@@ -104,5 +104,20 @@ describe('Password policy', () => {
   it('ignores personal data of fewer than 3 characters', () => {
     const owner = { email: 'ab@example.com', firstName: 'Li', lastName: 'Wu' };
     expect(check('li-wu-ab-li-wu-ab', owner)).toEqual([]);
+  });
+
+  it('names the requested field in every policy violation', () => {
+    expect(findPasswordViolations('short', OWNER, 'newPassword')).toEqual([
+      lengthViolation('newPassword'),
+    ]);
+    expect(
+      findPasswordViolations('CorrectHorseBatteryStaple', OWNER, 'newPassword'),
+    ).toEqual([commonViolation('newPassword')]);
+    expect(
+      findPasswordViolations('x7k9x7k9x7k9x7k9', OWNER, 'newPassword'),
+    ).toEqual([repeatedBlockViolation('newPassword')]);
+    expect(
+      findPasswordViolations('ProjectHub-García-9', OWNER, 'newPassword'),
+    ).toEqual([personalDataViolation('newPassword')]);
   });
 });

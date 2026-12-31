@@ -6,12 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { AppConfigService } from '../config/index.js';
-
-const SAFE_HTTP_METHODS: ReadonlySet<string> = new Set([
-  'GET',
-  'HEAD',
-  'OPTIONS',
-]);
+import { isSafeHttpMethod } from './safe-http-methods.js';
 
 @Injectable()
 export class OriginGuard implements CanActivate {
@@ -19,7 +14,7 @@ export class OriginGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
-    if (SAFE_HTTP_METHODS.has(request.method)) {
+    if (isSafeHttpMethod(request.method)) {
       return true;
     }
 

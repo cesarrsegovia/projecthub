@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsWellFormedString } from '../../../../common/validation/index.js';
 import { NewPasswordField } from './new-password.decorator.js';
-import { IsWellFormedString } from './well-formed-string.decorator.js';
 
 export class ChangePasswordDto {
   // Without the policy: a password that breaks it is just a wrong one.

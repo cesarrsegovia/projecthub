@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsWellFormedString } from '../../../../common/validation/index.js';
 import { NewPasswordField } from './new-password.decorator.js';
-import { IsWellFormedString } from './well-formed-string.decorator.js';
 
 export class ResetPasswordDto {
   // Without its format: a text that cannot be a token is just an invalid one.

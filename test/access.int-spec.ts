@@ -42,12 +42,17 @@ const EXPECTED_PUBLIC_ROUTES = [
   'POST /auth/login',
   'POST /auth/register',
   'POST /auth/reset-password',
+  'POST /invitations/preview',
 ];
 const EXPECTED_SESSION_ONLY_ROUTES = [
   'GET /me',
+  'GET /organizations',
   'PATCH /me',
   'POST /auth/logout',
+  'POST /invitations/accept',
+  'POST /invitations/reject',
   'POST /me/change-password',
+  'POST /organizations',
 ];
 
 @Module({})
@@ -71,6 +76,12 @@ class UnexpectedRoutesController {
   @Post('session')
   session(): string {
     return 'session';
+  }
+
+  // Only looks like the parameter that the organization guard reads.
+  @Get('similar/:organizationIdentifier')
+  similar(): string {
+    return 'similar';
   }
 
   @Get(':organizationId/organization')
@@ -97,6 +108,14 @@ class LimitsController {
   @HttpCode(200)
   byUser(@CurrentUser() user: AuthenticatedUser): AuthenticatedUser {
     return user;
+  }
+
+  @Public()
+  @RateLimit({ resource: { limit: 2, ttl: minutes(1) } })
+  @Post('resource')
+  @HttpCode(200)
+  withoutResource(): string {
+    return 'not limited';
   }
 }
 
@@ -147,9 +166,12 @@ describe('Access control', () => {
       expect(routes.public).toContain('GET /test-routes/public');
       expect(routes.public).toContain('GET /test-routes/public-with-user');
       expect(routes.sessionOnly).toContain('POST /test-routes/session');
-      expect(routes.organization).toEqual([
+      expect(routes.sessionOnly).toContain(
+        'GET /test-routes/similar/:organizationIdentifier',
+      );
+      expect(routes.organization).toContain(
         'GET /test-routes/:organizationId/organization',
-      ]);
+      );
       // Each one on its own is enough to fail.
       expect(() => {
         expectOnlyExpectedRoutes({
@@ -176,6 +198,21 @@ describe('Access control', () => {
           .expect(200);
       }
       expect(query).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Limits that would not work', () => {
+    it('fail by resource in a route without parameters', async () => {
+      await start(LimitsModule);
+      await client.post('/test-limits/resource').expect(500);
+    });
+
+    it('are rejected without any limit', () => {
+      for (const options of [{}, { ip: undefined }]) {
+        expect(() => RateLimit(options)).toThrow(
+          '@RateLimit() needs at least one limit',
+        );
+      }
     });
   });
 
@@ -236,6 +273,41 @@ describe('Access control', () => {
     });
   });
 
+  describe('Cache-Control', () => {
+    it('sets Cache-Control: no-store on public routes, protected routes, 404, 403 and 401', async () => {
+      await start();
+      const token = await client.register();
+
+      const publicHealth = await request(client.server)
+        .get('/health/live')
+        .expect(200);
+      expect(publicHealth.headers['cache-control']).toBe('no-store');
+
+      const publicAuth = await client
+        .post('/auth/forgot-password', { email: ANA.email })
+        .expect(202);
+      expect(publicAuth.headers['cache-control']).toBe('no-store');
+
+      const protectedRoute = await client.me(token).expect(200);
+      expect(protectedRoute.headers['cache-control']).toBe('no-store');
+
+      const notFound = await request(client.server)
+        .get('/missing-route')
+        .expect(404);
+      expect(notFound.headers['cache-control']).toBe('no-store');
+
+      const forbidden = await request(client.server)
+        .post('/auth/login')
+        .set('Origin', 'https://evil.example')
+        .send({})
+        .expect(403);
+      expect(forbidden.headers['cache-control']).toBe('no-store');
+
+      const unauthorized = await request(client.server).get('/me').expect(401);
+      expect(unauthorized.headers['cache-control']).toBe('no-store');
+    });
+  });
+
   describe('Rate limits', () => {
     async function repeat(times: number, call: () => request.Test) {
       const statuses = new Set<number>();
@@ -254,6 +326,7 @@ describe('Access control', () => {
       expect(response.body).toMatchObject({
         statusCode: 429,
         code: 'TOO_MANY_REQUESTS',
+        message: 'Too many requests',
       });
       const retryAfter = response.headers['retry-after'];
       expect(retryAfter).toMatch(/^\d+$/);

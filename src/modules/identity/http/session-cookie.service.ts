@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { stringifySetCookie } from 'cookie';
 import type { Request, Response } from 'express';
 import { AppConfigService } from '../../../common/config/index.js';
-import { isSecretToken } from '../application/secret-token.js';
+import { isSecretToken } from '../../../common/tokens/index.js';
 
 const MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 

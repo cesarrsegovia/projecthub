@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import {
+  generateSecretToken,
+  hashSecretToken,
+} from '../../../common/tokens/index.js';
 import { SessionsRepository } from '../persistence/sessions.repository.js';
-import { generateSecretToken, hashSecretToken } from './secret-token.js';
 
 @Injectable()
 export class SessionStarter {

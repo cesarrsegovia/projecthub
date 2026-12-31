@@ -30,6 +30,7 @@ sequenceDiagram
         API-->>A: 409 Conflict
     else
         API->>DB: borra asignaciones, membresías de equipo y de proyecto
+        API->>DB: revoca las invitaciones pendientes que respalda (RN-13)
         API->>DB: membresía pasa a REVOKED
         API->>DB: inserta en activity_logs
         API->>DB: COMMIT

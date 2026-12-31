@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../common/database/index.js';
+import { hashSecretToken } from '../../../common/tokens/index.js';
 import { PasswordResetTokensRepository } from '../persistence/password-reset-tokens.repository.js';
 import { SessionsRepository } from '../persistence/sessions.repository.js';
 import { UsersRepository } from '../persistence/users.repository.js';
 import { assertValidPassword } from './assert-valid-password.js';
 import { PasswordHasher } from './password-hasher.js';
 import { PasswordMailer } from './password-mailer.js';
-import { hashSecretToken } from './secret-token.js';
 
 // The same answer for every cause, so that it does not tell which one it was.
 function invalidResetTokenException(): BadRequestException {

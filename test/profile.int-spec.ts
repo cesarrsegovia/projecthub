@@ -141,9 +141,17 @@ describe('Profile', () => {
     await client.register({ email: 'eva@example.com' });
     const session = await client.register();
     // Apart from the clock, whose milliseconds could be the same.
-    await dataSource.query(
-      `UPDATE "users" SET "updated_at" = now() - interval '1 hour'`,
-    );
+    await dataSource.transaction(async (manager) => {
+      await manager.query(
+        'ALTER TABLE "users" DISABLE TRIGGER "trg_users_set_updated_at"',
+      );
+      await manager.query(
+        `UPDATE "users" SET "updated_at" = now() - interval '1 hour'`,
+      );
+      await manager.query(
+        'ALTER TABLE "users" ENABLE TRIGGER "trg_users_set_updated_at"',
+      );
+    });
     const [ana, eva] = await readUsers();
 
     await update({ firstName: 'Otra' }, session).expect(200);

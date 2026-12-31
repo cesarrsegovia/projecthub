@@ -20,15 +20,17 @@ import { createApp } from '../src/app.setup.js';
 import { BackgroundModule } from '../src/common/background/index.js';
 import { DEFAULT_APP_URL } from '../src/common/config/env.validation.js';
 import { TransactionRunner } from '../src/common/database/index.js';
-import { PasswordHasher } from '../src/modules/identity/application/password-hasher.js';
 import {
   generateSecretToken,
   hashSecretToken,
-} from '../src/modules/identity/application/secret-token.js';
+} from '../src/common/tokens/index.js';
+import { PasswordHasher } from '../src/modules/identity/application/password-hasher.js';
 import { SessionStarter } from '../src/modules/identity/application/session-starter.js';
 import {
-  LENGTH_VIOLATION,
-  PERSONAL_DATA_VIOLATION,
+  commonViolation,
+  lengthViolation,
+  personalDataViolation,
+  repeatedBlockViolation,
 } from '../src/modules/identity/domain/password-policy.js';
 import { SessionsRepository } from '../src/modules/identity/persistence/sessions.repository.js';
 import { UsersRepository } from '../src/modules/identity/persistence/users.repository.js';
@@ -37,6 +39,7 @@ import {
   type CapturedStdout,
 } from './support/capture-stdout.js';
 import { DatabaseProxy } from './support/database-proxy.js';
+import { expectError } from './support/expect-error.js';
 import {
   measureNormalized,
   PATHOLOGICAL_PASSWORDS,
@@ -206,15 +209,6 @@ describe('Password recovery and change', () => {
       await revoke(...args);
       throw new Error('Failure after the last write');
     });
-  }
-
-  function expectError(
-    response: request.Response | undefined,
-    status: number,
-    code: string,
-  ): void {
-    expect(response?.status).toBe(status);
-    expect(response?.body).toMatchObject({ statusCode: status, code });
   }
 
   function expectValidationError(
@@ -554,12 +548,12 @@ describe('Password recovery and change', () => {
       expectValidationError(
         await reset(token, 'corta'),
         'password',
-        LENGTH_VIOLATION,
+        lengthViolation(),
       );
       expectValidationError(
         await reset(token, 'ProjectHub-García-9'),
         'password',
-        PERSONAL_DATA_VIOLATION,
+        personalDataViolation(),
       );
       expectValidationError(
         await reset(token, `${NEW_PASSWORD}\uD800`),
@@ -778,6 +772,8 @@ describe('Password recovery and change', () => {
     it('rejects a new password that is the current one or breaks the policy', async () => {
       await start();
       const session = await client.register({ email });
+      const otherEmail = `otra-${randomUUID()}@example.com`;
+      const otherSession = await client.register({ email: otherEmail });
 
       for (const same of [PASSWORD, PASSWORD.normalize('NFD')]) {
         expectValidationError(
@@ -789,14 +785,37 @@ describe('Password recovery and change', () => {
       expectValidationError(
         await change(session, 'corta'),
         'newPassword',
-        LENGTH_VIOLATION,
+        lengthViolation('newPassword'),
       );
       expectValidationError(
         await change(session, 'ProjectHub-García-9'),
         'newPassword',
-        PERSONAL_DATA_VIOLATION,
+        personalDataViolation('newPassword'),
       );
+      // A second user stays within the 5-per-15-minute change-password limit.
+      expectValidationError(
+        await change(otherSession, 'CorrectHorseBatteryStaple'),
+        'newPassword',
+        commonViolation('newPassword'),
+      );
+      const repeatedAndPersonal = await change(
+        otherSession,
+        'ana.ana.ana.ana.',
+      );
+      expectError(repeatedAndPersonal, 400, 'VALIDATION_ERROR');
+      expect(repeatedAndPersonal.body).toMatchObject({
+        details: [
+          {
+            field: 'newPassword',
+            constraints: [
+              repeatedBlockViolation('newPassword'),
+              personalDataViolation('newPassword'),
+            ],
+          },
+        ],
+      });
       await client.login(email).expect(200);
+      await client.login(otherEmail).expect(200);
     });
 
     it.each([
@@ -936,12 +955,12 @@ describe('Password recovery and change', () => {
         expectValidationError(
           await reset(token, huge),
           'password',
-          LENGTH_VIOLATION,
+          lengthViolation(),
         );
         expectValidationError(
           await change(session, huge),
           'newPassword',
-          LENGTH_VIOLATION,
+          lengthViolation('newPassword'),
         );
         expectError(
           await change(session, NEW_PASSWORD, huge),

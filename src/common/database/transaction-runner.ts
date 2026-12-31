@@ -11,6 +11,8 @@ import { DataSource, type EntityManager } from 'typeorm';
  *   transaction and survive a rollback.
  * - Await the queries on `manager` one by one, never with `Promise.all`: they
  *   share a single connection, which runs one query at a time.
+ * - It is always `READ COMMITTED`: after waiting for a lock, the next query sees
+ *   what the other transaction saved.
  * - Do not call `run` inside another `run`. It opens an independent transaction
  *   on a second connection while the first one waits, and enough concurrent
  *   requests doing so exhaust the pool.
@@ -25,7 +27,7 @@ export class TransactionRunner {
   constructor(private readonly dataSource: DataSource) {}
 
   run<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.dataSource.transaction('READ COMMITTED', async (manager) => {
       const result = await work(manager);
       // PostgreSQL answers COMMIT with a silent ROLLBACK in an aborted
       // transaction. Any other statement fails with 25P02.

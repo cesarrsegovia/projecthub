@@ -1,6 +1,6 @@
 # ProjectHub — ERD y diccionario de datos
 
-Versión 1.1 · Aprobado · PostgreSQL · Migradas: `users`, `sessions` y `password_reset_tokens`
+Versión 1.2 · Aprobado · PostgreSQL · Migradas: `users`, `sessions`, `password_reset_tokens`, `organizations`, `organization_memberships`, `invitations` y `activity_logs`
 
 ## Diagrama
 
@@ -31,7 +31,8 @@ erDiagram
 ## Convenciones
 
 - PK `id UUID`, salvo en las tablas de unión.
-- Fechas en `TIMESTAMPTZ`. `created_at` y `updated_at` son `NOT NULL`. `sessions` y `password_reset_tokens` solo llevan `created_at`.
+- Fechas en `TIMESTAMPTZ`. `created_at` y `updated_at` son `NOT NULL`. `sessions`, `password_reset_tokens` y `activity_logs` solo llevan `created_at`.
+- `updated_at` lo asigna un trigger en cada `UPDATE`; la aplicación no lo escribe.
 - Toda FK usa `ON DELETE RESTRICT`.
 - Toda tabla del tenant lleva `organization_id NOT NULL`.
 - Las tablas referenciadas dentro del tenant declaran `UNIQUE (organization_id, id)`, y las hijas usan FK compuesta. Así PostgreSQL rechaza cruces entre organizaciones.
@@ -42,7 +43,7 @@ erDiagram
 | Tabla | Columnas | Restricciones |
 |---|---|---|
 | `users` | `id`, `email`, `password_hash` NULL, `first_name`, `last_name`, `status`, `anonymized_at` NULL | único `lower(email)`; `status` en ACTIVE, DISABLED, ANONYMIZED; `password_hash` obligatorio si ACTIVE |
-| `organizations` | `id`, `name`, `slug`, `archived_at` NULL | `slug` único |
+| `organizations` | `id`, `name`, `slug`, `archived_at` NULL | `slug` único, en minúsculas ASCII, números y guiones |
 | `sessions` | `id`, `user_id`, `token_hash`, `expires_at`, `revoked_at` NULL | hash único |
 | `password_reset_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `used_at` NULL | hash único |
 
@@ -53,7 +54,7 @@ Todas incluyen `organization_id`.
 | Tabla | Columnas | Restricciones |
 |---|---|---|
 | `organization_memberships` | `id`, `user_id`, `role`, `status`, `joined_at`, `revoked_at` NULL | `UNIQUE (organization_id, user_id)`; `role` en OWNER, ADMIN, PROJECT_MANAGER, MEMBER; `status` en ACTIVE, REVOKED; `revoked_at` presente solo si REVOKED |
-| `invitations` | `id`, `invited_email`, `role`, `token_hash`, `invited_by_user_id`, `status`, `expires_at`, `accepted_at` NULL | `token_hash` único; `status` en PENDING, ACCEPTED, REJECTED, REVOKED; `role` distinto de OWNER; invitador = miembro |
+| `invitations` | `id`, `invited_email`, `role`, `token_hash`, `invited_by_user_id`, `status`, `expires_at`, `accepted_at` NULL | `token_hash` único; `status` en PENDING, ACCEPTED, REJECTED, REVOKED; `role` distinto de OWNER; `accepted_at` presente solo si ACCEPTED; invitador = miembro |
 | `teams` | `id`, `name`, `description` NULL, `created_by_user_id`, `archived_at` NULL | `UNIQUE (organization_id, id)`; nombre único entre los no archivados; creador = miembro |
 | `team_memberships` | `team_id`, `user_id`, `is_lead`, `joined_at` | PK `(team_id, user_id)`; FK compuesta a `teams`; miembro |
 | `projects` | `id`, `name`, `description` NULL, `visibility`, `status`, `start_date` NULL, `due_date` NULL, `created_by_user_id`, `archived_at` NULL | `UNIQUE (organization_id, id)`; `visibility` en PUBLIC, PRIVATE; `status` en PLANNED, ACTIVE, COMPLETED; `due_date >= start_date`; creador = miembro |
@@ -62,7 +63,7 @@ Todas incluyen `organization_id`.
 | `tasks` | `id`, `project_id`, `title`, `description` NULL, `status`, `priority`, `due_date` NULL, `created_by_user_id`, `completed_at` NULL, `deleted_at` NULL | `UNIQUE (organization_id, id)`; `status` en TODO, IN_PROGRESS, IN_REVIEW, DONE; `priority` en LOW, MEDIUM, HIGH, URGENT; `completed_at` presente solo si DONE; FK compuesta a `projects`; creador = miembro |
 | `task_assignments` | `task_id`, `user_id`, `assigned_by_user_id`, `assigned_at` | PK `(task_id, user_id)`; FK compuesta a `tasks`; asignado y asignador = miembros |
 | `task_comments` | `id`, `task_id`, `author_user_id`, `content`, `deleted_at` NULL | FK compuesta a `tasks`; autor = miembro |
-| `activity_logs` | `id`, `project_id` NULL, `actor_user_id` NULL, `action`, `resource_type`, `resource_id`, `metadata` JSONB NULL, `created_at` | FK compuesta a `projects` si hay `project_id`; actor = miembro o NULL (sistema); solo se insertan filas; `metadata` sin datos personales |
+| `activity_logs` | `id`, `project_id` NULL, `actor_user_id` NULL, `action`, `resource_type`, `resource_id`, `metadata` JSONB NULL, `created_at` | FK compuesta a `projects` si hay `project_id`; actor = miembro o NULL (sistema); solo se insertan filas; `metadata` sin datos personales. `project_id`, su FK y su índice se agregan en la fase 3, con `projects` |
 
 ## Índices
 

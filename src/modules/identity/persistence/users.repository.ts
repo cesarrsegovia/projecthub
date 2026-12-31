@@ -24,7 +24,23 @@ export interface UserWithPasswordHash extends UserProfile {
   readonly passwordHash: string;
 }
 
-const PROFILE_COLUMNS = `"id", "email", "first_name" AS "firstName", "last_name" AS "lastName"`;
+const USER_PROFILE_COLUMNS: Readonly<Record<keyof UserProfile, string>> = {
+  id: 'id',
+  email: 'email',
+  firstName: 'first_name',
+  lastName: 'last_name',
+};
+
+export function profileColumns(tableAlias?: string): string {
+  const prefix = tableAlias === undefined ? '' : `${tableAlias}.`;
+  return Object.entries(USER_PROFILE_COLUMNS)
+    .map(([property, column]) =>
+      column === property
+        ? `${prefix}"${column}"`
+        : `${prefix}"${column}" AS "${property}"`,
+    )
+    .join(', ');
+}
 
 export function isEmailTakenError(error: unknown): boolean {
   return (
@@ -45,7 +61,7 @@ export class UsersRepository {
     const [profile] = await manager.query<[UserProfile]>(
       `INSERT INTO "users" ("email", "password_hash", "first_name", "last_name", "status")
        VALUES ($1, $2, $3, $4, 'ACTIVE')
-       RETURNING ${PROFILE_COLUMNS}`,
+       RETURNING ${profileColumns()}`,
       [user.email, user.passwordHash, user.firstName, user.lastName],
     );
     return profile;
@@ -53,15 +69,16 @@ export class UsersRepository {
 
   /**
    * One statement that writes only the columns received, so that simultaneous
-   * changes of different names are both kept. If it has to wait for another
-   * change of the user, PostgreSQL checks the status again.
+   * changes of different names are both kept. The caller must provide at least
+   * one name. If it has to wait for another change of the user, PostgreSQL
+   * checks the status again.
    */
   async updateActiveNames(
     userId: string,
     { firstName, lastName }: NameChanges,
   ): Promise<UserProfile | undefined> {
     const parameters = [userId];
-    const assignments = ['"updated_at" = now()'];
+    const assignments: string[] = [];
     for (const [column, value] of [
       ['first_name', firstName],
       ['last_name', lastName],
@@ -74,7 +91,7 @@ export class UsersRepository {
     const [[profile]] = await this.dataSource.query<[UserProfile[], number]>(
       `UPDATE "users" SET ${assignments.join(', ')}
        WHERE "id" = $1 AND "status" = 'ACTIVE'
-       RETURNING ${PROFILE_COLUMNS}`,
+       RETURNING ${profileColumns()}`,
       parameters,
     );
     return profile;
@@ -96,7 +113,7 @@ export class UsersRepository {
     userId: string,
   ): Promise<UserWithPasswordHash | undefined> {
     const [user] = await this.dataSource.query<UserWithPasswordHash[]>(
-      `SELECT ${PROFILE_COLUMNS}, "password_hash" AS "passwordHash"
+      `SELECT ${profileColumns()}, "password_hash" AS "passwordHash"
        FROM "users"
        WHERE "id" = $1 AND "status" = 'ACTIVE'`,
       [userId],
@@ -106,12 +123,39 @@ export class UsersRepository {
 
   async findActiveProfile(userId: string): Promise<UserProfile | undefined> {
     const [profile] = await this.dataSource.query<UserProfile[]>(
-      `SELECT ${PROFILE_COLUMNS}
+      `SELECT ${profileColumns()}
        FROM "users"
        WHERE "id" = $1 AND "status" = 'ACTIVE'`,
       [userId],
     );
     return profile;
+  }
+
+  /** Without locking it. Inside a transaction, pass its `manager`. */
+  async findActiveByEmail(
+    normalizedEmail: string,
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<UserProfile | undefined> {
+    const [profile] = await executor.query<UserProfile[]>(
+      `SELECT ${profileColumns()}
+       FROM "users"
+       WHERE lower("email") = $1 AND "status" = 'ACTIVE'`,
+      [normalizedEmail],
+    );
+    return profile;
+  }
+
+  /** Whatever their status. Inside a transaction, pass its `manager`. */
+  async findProfiles(
+    userIds: readonly string[],
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<UserProfile[]> {
+    return executor.query<UserProfile[]>(
+      `SELECT ${profileColumns()}
+       FROM "users"
+       WHERE "id" = ANY($1::uuid[])`,
+      [userIds],
+    );
   }
 
   /**
@@ -124,7 +168,7 @@ export class UsersRepository {
     userId: string,
   ): Promise<UserWithPasswordHash | undefined> {
     const [user] = await manager.query<UserWithPasswordHash[]>(
-      `SELECT ${PROFILE_COLUMNS}, "password_hash" AS "passwordHash"
+      `SELECT ${profileColumns()}, "password_hash" AS "passwordHash"
        FROM "users"
        WHERE "id" = $1 AND "status" = 'ACTIVE'
        FOR UPDATE`,
@@ -138,7 +182,7 @@ export class UsersRepository {
     normalizedEmail: string,
   ): Promise<UserProfile | undefined> {
     const [profile] = await manager.query<UserProfile[]>(
-      `SELECT ${PROFILE_COLUMNS}
+      `SELECT ${profileColumns()}
        FROM "users"
        WHERE lower("email") = $1 AND "status" = 'ACTIVE'
        FOR UPDATE`,
@@ -154,7 +198,7 @@ export class UsersRepository {
     passwordHash: string,
   ): Promise<UserProfile | undefined> {
     const [profile] = await manager.query<UserProfile[]>(
-      `SELECT ${PROFILE_COLUMNS}
+      `SELECT ${profileColumns()}
        FROM "users"
        WHERE "id" = $1 AND "status" = 'ACTIVE' AND "password_hash" = $2
        FOR UPDATE`,
@@ -170,7 +214,7 @@ export class UsersRepository {
     passwordHash: string,
   ): Promise<void> {
     await manager.query(
-      `UPDATE "users" SET "password_hash" = $2, "updated_at" = now()
+      `UPDATE "users" SET "password_hash" = $2
        WHERE "id" = $1`,
       [userId, passwordHash],
     );

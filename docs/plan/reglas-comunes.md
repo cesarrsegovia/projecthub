@@ -13,6 +13,8 @@
 11. No lances otros subagentes.
 12. **Al terminar, agregá tu entrada en `CHANGELOG.md`**, aunque no figure entre tus archivos permitidos. Otros agentes pueden estar escribiendo en él: releelo justo antes, insertá solo tu entrada con una edición puntual, comprobá que quedó y que no se perdió ninguna otra. Nunca lo reescribas completo. Seguí el formato que indica el propio archivo.
 13. En los logs se registra el objeto de error, nunca `error.message` ni `error.stack` como texto: un texto ya armado no se puede sanear. Los hooks de cierre de Nest que usen la base capturan y registran sus propios errores, porque Nest registra el stack como texto. Los objetos van siempre bajo una clave (`{ user }`, no `user`): en la raíz se ignora su `toJSON` y saldrían campos que ocultan. Tampoco se copia el mensaje de un error dentro de otro: el original va en `cause`, donde sí se sanea.
+14. Las consultas van en SQL a mano dentro de `persistence/`, con parámetros y un test de integración cada una ([ADR-0003](../architecture/adr/0003-orm.md)). Las fechas salen del reloj de la base.
+15. Toda transacción que escribe en una organización, aunque solo registre actividad, bloquea primero la fila de la organización y después lo demás. Otro orden produce interbloqueos.
 
 ## Informe final
 

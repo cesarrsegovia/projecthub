@@ -1,8 +1,9 @@
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
-import type { Application } from 'express';
+import type { Application, Request } from 'express';
 import request from 'supertest';
 import { vi } from 'vitest';
+import { ORGANIZATION_ID_PARAM } from '../../src/common/access/index.js';
 import { DEFAULT_APP_URL } from '../../src/common/config/env.validation.js';
 import { SessionGuard } from '../../src/modules/identity/index.js';
 
@@ -65,9 +66,14 @@ export async function listRoutesByAccess(
       const rejectedByGuard =
         guard.mock.settledResults[0]?.type === 'rejected' &&
         body.code === 'UNAUTHENTICATED';
+      // As the organization guard does it, not by the text of the path.
+      const hasOrganizationId =
+        guard.mock.calls[0]?.[0].switchToHttp().getRequest<Request>().params[
+          ORGANIZATION_ID_PARAM
+        ] !== undefined;
       if (!rejectedByGuard) {
         routes.public.push(name);
-      } else if (path.includes(':organizationId')) {
+      } else if (hasOrganizationId) {
         routes.organization.push(name);
       } else {
         routes.sessionOnly.push(name);

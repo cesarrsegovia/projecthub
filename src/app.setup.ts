@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import type { INestApplication, NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import type { Application } from 'express';
+import type { Application, NextFunction, Request, Response } from 'express';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { AppConfigService } from './common/config/index.js';
@@ -16,6 +16,11 @@ export function configureApp(app: INestApplication): INestApplication {
   const config = app.get(AppConfigService);
   const expressApp = app.getHttpAdapter().getInstance() as Application;
   expressApp.set('trust proxy', config.trustProxyHops);
+
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   registerHttpLogging(app);
   app.useLogger(app.get(Logger));

@@ -12,7 +12,7 @@ Una base PostgreSQL y un esquema compartidos, con `organization_id` en toda tabl
 
 - FK compuestas `(organization_id, id)` para impedir relaciones cruzadas.
 - La organización activa viaja en cada request (`/organizations/:organizationId/...`) y el backend la valida contra una membresía activa. No requiere volver a iniciar sesión.
-- Toda consulta del tenant filtra por `organization_id`.
+- Toda consulta del tenant filtra por `organization_id`. Hay dos excepciones: listar mis organizaciones filtra por usuario, y buscar una invitación por su enlace filtra por el hash del token, porque la organización todavía no se conoce.
 
 ## Alternativas
 

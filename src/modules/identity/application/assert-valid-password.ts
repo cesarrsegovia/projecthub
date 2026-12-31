@@ -10,7 +10,7 @@ export function assertValidPassword(
   owner: PasswordOwner,
   field = 'password',
 ): void {
-  const constraints = findPasswordViolations(password, owner);
+  const constraints = findPasswordViolations(password, owner, field);
   if (constraints.length > 0) {
     throw new ValidationException([{ field, constraints }]);
   }

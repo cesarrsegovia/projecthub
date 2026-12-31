@@ -10,12 +10,21 @@ const MIN_PERSONAL_WORD_LENGTH = 3;
 const MIN_UNRELATED_LENGTH = 8;
 const PRODUCT_NAME = 'projecthub';
 
-export const LENGTH_VIOLATION = `password must be between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters`;
-export const COMMON_VIOLATION = 'password is too common or predictable';
-export const REPEATED_BLOCK_VIOLATION =
-  'password must not repeat a block of up to 4 characters';
-export const PERSONAL_DATA_VIOLATION =
-  'password must have at least 8 characters besides personal data and projecthub';
+export function lengthViolation(field = 'password'): string {
+  return `${field} must be between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters`;
+}
+
+export function commonViolation(field = 'password'): string {
+  return `${field} is too common or predictable`;
+}
+
+export function repeatedBlockViolation(field = 'password'): string {
+  return `${field} must not repeat a block of up to 4 characters`;
+}
+
+export function personalDataViolation(field = 'password'): string {
+  return `${field} must have at least 8 characters besides personal data and projecthub`;
+}
 
 export interface PasswordOwner {
   readonly email: string;
@@ -93,25 +102,26 @@ function countUnrelatedCharacters(
 export function findPasswordViolations(
   password: string,
   owner: PasswordOwner,
+  field = 'password',
 ): string[] {
   const { length } = toCharacters(normalizePassword(password));
   if (length < PASSWORD_MIN_LENGTH || length > PASSWORD_MAX_LENGTH) {
-    return [LENGTH_VIOLATION];
+    return [lengthViolation(field)];
   }
 
   const comparable = toComparable(password);
   const violations: string[] = [];
   if (COMMON_PASSWORDS.has(comparable)) {
-    violations.push(COMMON_VIOLATION);
+    violations.push(commonViolation(field));
   }
   if (repeatsShortBlock(toCharacters(comparable))) {
-    violations.push(REPEATED_BLOCK_VIOLATION);
+    violations.push(repeatedBlockViolation(field));
   }
   if (
     countUnrelatedCharacters(comparable, listRelatedWords(owner)) <
     MIN_UNRELATED_LENGTH
   ) {
-    violations.push(PERSONAL_DATA_VIOLATION);
+    violations.push(personalDataViolation(field));
   }
   return violations;
 }

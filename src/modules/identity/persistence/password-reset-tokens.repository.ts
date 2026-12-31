@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { UserProfile } from '../application/identity.types.js';
+import { profileColumns } from './users.repository.js';
 
 /**
  * Every date comes from the clock of the database, never from the API's. The
@@ -25,11 +26,7 @@ export class PasswordResetTokensRepository {
   /** The ACTIVE user that a valid token belongs to. Does not consume it. */
   async findOwner(tokenHash: string): Promise<UserProfile | undefined> {
     const [owner] = await this.dataSource.query<UserProfile[]>(
-      `SELECT
-         u."id",
-         u."email",
-         u."first_name" AS "firstName",
-         u."last_name" AS "lastName"
+      `SELECT ${profileColumns('u')}
        FROM "password_reset_tokens" t
        JOIN "users" u ON u."id" = t."user_id"
        WHERE t."token_hash" = $1

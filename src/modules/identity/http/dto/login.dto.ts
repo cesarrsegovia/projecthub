@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { EmailField } from './email.decorator.js';
-import { IsWellFormedString } from './well-formed-string.decorator.js';
+import {
+  EmailField,
+  IsWellFormedString,
+} from '../../../../common/validation/index.js';
 
 export class LoginDto {
   @EmailField()
