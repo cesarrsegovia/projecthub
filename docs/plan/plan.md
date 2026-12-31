@@ -41,11 +41,55 @@ flowchart LR
 
 T01 instala todas las dependencias de la fase para que las otras no compitan por `package.json`.
 
+## Fase 1
+
+```mermaid
+flowchart LR
+    T07[T07 Base de identidad] --> T08[T08 Correo]
+    T07 --> T09[T09 Registro y sesión]
+    T08 --> T10[T10 Recuperar y cambiar contraseña]
+    T09 --> T10
+    T10 --> T11[T11 Perfil]
+    T11 --> T12[T12 Refactorización y README]
+```
+
+| Tarea | Implementa | Revisan | Paralelo |
+|---|---|---|---|
+| [T07](tareas/T07-base-identidad.md) | Gemini Carbon; [correcciones](tareas/T07-correcciones.md), Gemini Neon | Neon y Sonnet 5.6 | No |
+| [T08](tareas/T08-correo.md) | Gemini Neon; [correcciones](tareas/T08-correcciones.md), Opus 5.6 | Sonnet 5.6, dos agentes | Con T09 |
+| [T09](tareas/T09-sesion.md) | Gemini Carbon; terminada por Opus 5.6; [correcciones](tareas/T09-correcciones.md), Opus 5.6 | Sonnet 5.6, dos agentes | Con T08 |
+| [T10](tareas/T10-contrasena.md) | Opus 5.6; [correcciones](tareas/T10-correcciones.md), Sonnet 5.6 | Sonnet 5.6, dos agentes | No |
+| [T11](tareas/T11-perfil.md) | Sonnet 5.6 | Sonnet 5.6 y Opus 5.6 | No |
+| [T12](tareas/T12-refactorizacion.md) | Opus 5.6 | Sonnet 5.6, dos agentes | No |
+
+Gemini se quedó sin cuota durante T08 y T09: desde ahí implementaron y revisaron Opus 5.6 y Sonnet 5.6, siempre con agentes distintos.
+
+Decisiones de la fase:
+
+| Tema | Decisión |
+|---|---|
+| Sesión | En la base, con cookie ([ADR-0005](../architecture/adr/0005-sesion.md)) |
+| Verificar el email | Queda para más adelante. Hasta entonces no se puede cambiar el email, y el registro revela si ya tiene cuenta |
+| Contraseñas | Argon2id incluido en Node; mínimo de 15 caracteres, sin reglas de composición |
+| Correo | SMTP; Mailpit en desarrollo. El proveedor real se elige en la fase 5 |
+| Fuerza bruta | Límites en memoria. Con más de una instancia hará falta un almacén compartido |
+
+### A decidir antes de la fase 2
+
+`identity` es el modelo para los demás módulos. De sus revisiones quedan estas preguntas:
+
+- **Consultas:** `identity` usa SQL a mano. ¿Todo así, o el repositorio de TypeORM para altas y ediciones simples?
+- **`updated_at`:** con SQL a mano, cada `UPDATE` tiene que asignarlo. ¿Regla escrita o trigger?
+- **`Cache-Control: no-store`:** hoy lo configura cada módulo. ¿Pasa a ser global?
+- **Columnas repetidas:** el perfil se lee en dos repositorios con la misma lista, y TypeScript no avisa si a una le falta un campo.
+- **Detalles menores:** la respuesta `429` dice `ThrottlerException: Too Many Requests`, un nombre interno, y en `change-password` el texto del error dice `password` aunque el campo sea `newPassword`.
+- **Invitaciones:** sin emails verificados, no se listan solo por coincidir el email ([ADR-0004](../architecture/adr/0004-control-de-acceso-global.md)).
+
 ## Versiones
 
 | Herramienta | Elección | Motivo |
 |---|---|---|
-| Node.js | 24 | `testcontainers`, `nestjs-pino` y `dependency-cruiser` no aceptan Node 20 |
+| Node.js | 24 (24.7 o posterior) | Trae Argon2; `testcontainers`, `nestjs-pino` y `dependency-cruiser` no aceptan Node 20 |
 | NestJS | 12, ESM | Versión actual, publicada como módulo ES |
 | TypeScript | 6.0 | `typescript-eslint` 8.79 no admite la 7 |
 | Tests | Vitest | Ejecuta ESM sin configuración experimental, a diferencia de Jest |

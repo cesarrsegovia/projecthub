@@ -15,6 +15,7 @@ Casi todas las rutas necesitan sesión y membresía activa. Si cada módulo acti
 - Aceptar o rechazar una invitación exige sesión pero no lleva `:organizationId`, porque quien la recibe todavía no es miembro. La autorizan el token y que el email de la sesión coincida con el invitado.
 - El rol de organización requerido se declara con un decorador. El acceso a un proyecto lo decide la política de `projects`.
 - `activity` expone la consulta por organización. La consulta por proyecto se expone desde `projects`.
+- El email de una cuenta no se verifica por ahora. Las invitaciones recibidas no se muestran solo porque coincide el email: hace falta el token enviado a esa casilla.
 
 ## Consecuencias
 

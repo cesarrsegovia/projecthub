@@ -111,4 +111,70 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 
 <!-- insertar: Fase 0 -->
 
+### Fase 1: Identidad
+
+#### T07 — Base de identidad
+
+2026-12-30 · Gemini Carbon
+
+- Instaladas las dependencias de la fase 1 (`@nestjs/throttler`, `nodemailer`, `cookie` y `testcontainers` en desarrollo, sin `@types/nodemailer` porque `nodemailer` 11 incluye sus propios tipos ESM) y fijado `engines.node` en `>=24.7.0` por `crypto.argon2`.
+- Configuración ampliada con `APP_URL` (origen `http`/`https` normalizado con `URL.origin`, exigiendo `https` en producción salvo `localhost`), `SMTP_URL`, `MAIL_FROM` y `TRUST_PROXY_HOPS` (aplicado a `trust proxy` de Express), sin exponer valores inválidos en los errores. La CLI de migraciones valida únicamente `DATABASE_URL`, para poder ejecutar `migration:run:prod` en producción sin configurar correo ni origen web.
+- Migración inicial de identidad (`users`, `sessions` y `password_reset_tokens`) con restricciones `CHECK` y claves foráneas `ON DELETE RESTRICT` con nombre explícito, unicidad de `lower(email)` e índices por `user_id`, sincronizada sin diferencias con las entidades registradas por `IdentityModule` (relaciones de un solo sentido hacia `User`, sin `cascade` ni `eager`, y `select: false` en `passwordHash` y `tokenHash`).
+- Limitación conocida: las tablas, dependencias y variables quedan preparadas, pero el envío de correo, el registro, las sesiones, el control de acceso, la recuperación de contraseña y la edición de perfil corresponden a T08–T11.
+
+#### T08 — Correo
+
+2026-12-30 · Gemini Neon; correcciones, Opus 5.6
+
+- `MailModule` exporta `Mailer` para enviar correos de texto plano por SMTP con Nodemailer usando `SMTP_URL` y `MAIL_FROM`, con límites fijos de 5 segundos por etapa y uno total de 8 que cierra la conexión aunque el servidor siga respondiendo, y bloqueando inyección de cabeceras o destinatarios adicionales mediante saltos de línea o múltiples direcciones.
+- Las opciones de Nodemailer se construyen en código extrayendo únicamente autoridad y credenciales de `SMTP_URL`, de modo que sus parámetros de consulta no pueden activar el logger/debug propio de Nodemailer ni modificar los límites de tiempo; los fallos se reemplazan por `MailDeliveryError` con mensaje fijo, el `code` original y sin `cause`, evitando filtrar destinatario, asunto, cuerpo o credenciales en los logs. Con `smtp:` y credenciales se exige `STARTTLS`, para que nunca viajen sin cifrar.
+- `BackgroundModule` exporta `BackgroundTasks` para ejecutar trabajo en segundo plano sin bloquear al invocador, registrando fallos síncronos y asíncronos con el nombre de la tarea y el objeto de error sin promesas sin manejar, y esperando las tareas pendientes al apagar, incluidas las que agregan las peticiones en curso mientras se cierra el servidor HTTP, hasta 10 segundos en total y antes de que se cierre la base de datos. Esto depende de que `BackgroundModule` no sea global ni lo use un módulo global.
+- `docker-compose.yml` suma Mailpit (`axllent/mailpit:v1.35.1`) en `127.0.0.1:1025` y `127.0.0.1:8025` con healthcheck nativo (`/mailpit readyz`) y sin volumen; los tests de integración levantan Mailpit en paralelo con PostgreSQL vía Testcontainers (deteniendo el otro si uno falla), publican `smtpUrl` y `mailpitUrl` e incorporan utilidades para buscar y esperar correos en Mailpit con límite de tiempo.
+- Limitación conocida: `MailModule` y `BackgroundModule` todavía no se conectan a `AppModule` (corresponde a T10), y los comandos de Docker Compose se verificaron solo en Windows.
+
+#### T09 — Registro, sesión y control de acceso
+
+2026-12-30 · Empezada por Gemini Carbon; revisada, terminada y corregida por Opus 5.6
+
+- `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` y `GET /me`. La sesión es un token aleatorio en una cookie `HttpOnly`, del que la base guarda el SHA-256; se resuelve y se renueva con una sola consulta, y deja de servir al cerrarla o al desactivar la cuenta.
+- Contraseñas con Argon2id fuera de la transacción. Un inicio de sesión que se cruza con un cambio de contraseña no deja una sesión abierta, y un inicio fallido responde igual y calcula un hash sea cual sea el motivo. La política (de 15 a 128 caracteres, sin contraseñas comunes, repeticiones ni datos personales) está en `domain/`. Una contraseña enorme no se normaliza, porque hacerlo bloqueaba el proceso hasta 1,5 segundos.
+- El email solo admite ASCII visible, para que dos cuentas no se vean iguales ni la base y Node lo pasen a minúsculas de forma distinta. Los textos mal formados responden `400`, y el nombre y el apellido necesitan al menos una letra o un número visible de cualquier alfabeto.
+- Toda ruta nueva exige sesión, y toda escritura, un origen de confianza. Un test recorre las rutas registradas en Express y falla si aparece una pública, o una que solo pide sesión, fuera de la lista esperada. Distingue por la protección aplicada, no solo por la respuesta.
+- `@RateLimit()` declara límites por IP, por usuario o por email en cada ruta, y responde `429` con `Retry-After`. Se aplica antes de validar el cuerpo y de calcular Argon2, así que también cuentan los intentos inválidos.
+- Limitación conocida: los límites se guardan en memoria, por lo que se reinician con la aplicación y no se comparten entre instancias. El límite por email permite que un tercero bloquee durante 15 minutos el inicio de sesión de una cuenta. Un request que ya leyó su sesión cuando otro la revoca termina con normalidad; el siguiente recibe `401`.
+
+#### T10 — Recuperar y cambiar contraseña
+
+2026-12-30 · Opus 5.6; correcciones, Sonnet 5.6
+
+- `POST /auth/forgot-password`, `POST /auth/reset-password` y `POST /me/change-password`, con límites por IP, por email y por usuario. El pedido de recuperación responde antes de buscar la cuenta y hace todo en segundo plano, para que ni la respuesta ni su demora revelen si existe.
+- El enlace dura 30 minutos, sirve una sola vez y lleva el token en el fragmento; la base guarda su SHA-256. Pedir otro invalida los anteriores, y un token inválido responde igual sea cual sea el motivo.
+- Recuperar la contraseña cierra todas las sesiones; cambiarla, todas menos la actual. Ambas bloquean primero al usuario, así que un inicio de sesión con la contraseña anterior que se cruza no deja una sesión activa. Argon2 corre fuera de la transacción.
+- Cada cambio se avisa por correo después de guardarlo, y se mantiene si el correo falla. Los correos no usan el nombre de la persona: cualquiera puede registrar un email ajeno y elegiría parte del texto.
+- `Mailer.send` falla siempre con `MailDeliveryError`, también con un destinatario mal formado.
+- Limitación conocida: no hay reintentos, así que si falla el envío del enlace la persona tiene que pedirlo de nuevo, y el error solo queda en el log. Un tercero puede agotar los 3 pedidos por hora de un email ajeno. La pantalla `/reset-password` corresponde al frontend.
+- Correcciones: el registro y el envío de correo usan una sola regla de dirección válida, así que ya no se puede registrar un email al que no se podría escribir, como `"ana"@example.com`. Un cuerpo con más de 20 niveles anidados responde `400` en vez de `500`, una respuesta de validación lleva como máximo 50 detalles, y los tests comprueban que un fallo en la última escritura revierte la recuperación y el cambio de contraseña.
+- Limitación conocida: el trabajo en segundo plano de `forgot-password` no tiene tope (lo acotan los límites por IP y por email; si hiciera falta más, corresponde una cola) y demora cerca de 1 ms al pedido siguiente si la cuenta está activa. El registro ya revela si un email tiene cuenta; se vuelve a mirar cuando se verifiquen los emails.
+
+#### T11 — Perfil
+
+2026-12-30 · Sonnet 5.6
+
+- `PATCH /me` cambia `firstName`, `lastName` o ambos, con las reglas del registro, y responde el perfil. `null`, un cuerpo sin campos o cualquier otro campo, incluido `email`, responden `400`.
+- Se escriben solo las columnas enviadas y en una sola sentencia, para que dos cambios simultáneos de campos distintos se conserven y una cuenta que dejó de estar activa no se modifique (`401`).
+- Limitación conocida: el email todavía no se puede cambiar.
+
+#### T12 — Refactorización de la fase 1
+
+2026-12-30 · Opus 5.6
+
+- `MAIL_FROM` se valida al arrancar con la misma regla que usa el envío: una dirección como `ñandú@dominio`, que antes pasaba la configuración y fallaba después con un error suelto, ahora impide arrancar con el mensaje de siempre. El test de `PATCH /me` comprueba que `updated_at` avance.
+- Las reglas de una dirección de email, cuál es válida y cómo se normaliza, están juntas en `src/common/email`, sin dependencias de otras carpetas, para que las usen la configuración, el correo, los límites por email y los DTO.
+- La configuración resuelve en un solo lugar las variables obligatorias en producción, y el correo ya no vuelve a validar lo que ella validó. Se comparó con el código anterior con más de un millón de configuraciones generadas: solo cambia el rechazo de `MAIL_FROM`.
+- Los métodos que bloquean al usuario dicen en el nombre si devuelven el hash de la contraseña o lo comprueban, el largo de la contraseña se define una sola vez, y se quitaron exportaciones sin uso.
+- Los tests de integración comparten la preparación del entorno y las ayudas que estaban repetidas. El caso de `SMTP_URL` inválida del correo se quitó junto con esa validación; sus entradas las cubre la configuración.
+- Limitación conocida: `password.int-spec.ts` sigue siendo largo. Trata un solo tema, y dividirlo obligaba a compartir entre archivos el estado de cada test.
+
+<!-- insertar: Fase 1 -->
+
 <!-- nuevas fases -->

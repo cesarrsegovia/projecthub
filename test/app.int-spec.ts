@@ -16,14 +16,17 @@ import type { Response } from 'express';
 import { Logger } from 'nestjs-pino';
 import request from 'supertest';
 import { QueryFailedError } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.setup.js';
+import { Public } from '../src/common/access/index.js';
+import { DEFAULT_APP_URL } from '../src/common/config/env.validation.js';
 import { MALFORMED_JSON_MESSAGE } from '../src/common/logging/index.js';
 import {
   captureStdout,
   type CapturedStdout,
 } from './support/capture-stdout.js';
 import { createTestApp } from './support/create-test-app.js';
+import { useTestEnv } from './support/test-env.js';
 
 const UUID_V4_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -54,6 +57,7 @@ class ProbeService {
   }
 }
 
+@Public()
 @Controller('test-probes')
 class ProbeController {
   constructor(
@@ -132,16 +136,13 @@ const SAFE_DATABASE_ERROR_KEYS = [
 ];
 
 describe('Application skeleton integration', () => {
-  const originalEnv = { ...process.env };
+  useTestEnv({ LOG_LEVEL: 'info', PORT: '3000' });
+
   let app: INestApplication | undefined;
   let stdout: CapturedStdout;
 
   beforeEach(() => {
     stdout = captureStdout();
-    process.env['NODE_ENV'] = 'test';
-    process.env['PORT'] = '3000';
-    process.env['LOG_LEVEL'] = 'info';
-    process.env['DATABASE_URL'] = inject('databaseUrl');
   });
 
   afterEach(async () => {
@@ -150,7 +151,6 @@ describe('Application skeleton integration', () => {
       app = undefined;
     }
     stdout.restore();
-    process.env = { ...originalEnv };
   });
 
   async function bootTestApp(): Promise<Server> {
@@ -254,6 +254,7 @@ describe('Application skeleton integration', () => {
 
     const malformedResponse = await request(server)
       .post('/test-probes/echo')
+      .set('Origin', DEFAULT_APP_URL)
       .set('x-request-id', 'req-malformed-json')
       .set('Content-Type', 'application/json')
       .send('RawSecretFragmentInMalformedJson777')
@@ -286,6 +287,7 @@ describe('Application skeleton integration', () => {
 
     const tooLargeResponse = await request(server)
       .post('/test-probes/echo')
+      .set('Origin', DEFAULT_APP_URL)
       .set('x-request-id', 'req-payload-413')
       .set('Content-Type', 'application/json')
       .send(oversizedPayload)
@@ -306,6 +308,7 @@ describe('Application skeleton integration', () => {
 
     const validResponse = await request(server)
       .post('/test-probes/echo')
+      .set('Origin', DEFAULT_APP_URL)
       .send({ name: 'Alpha', priority: '3' })
       .expect(200);
 
@@ -317,6 +320,7 @@ describe('Application skeleton integration', () => {
 
     const invalidResponse = await request(server)
       .post('/test-probes/echo')
+      .set('Origin', DEFAULT_APP_URL)
       .set('x-request-id', 'req-dto-bad')
       .send({ name: 'A', priority: 0, extraSecretField: true })
       .expect(400);
@@ -456,6 +460,9 @@ describe('Application skeleton integration', () => {
     app = undefined;
 
     process.env['NODE_ENV'] = 'production';
+    process.env['APP_URL'] = 'https://app.projecthub.example';
+    process.env['SMTP_URL'] = 'smtps://smtp.projecthub.example:465';
+    process.env['MAIL_FROM'] = 'no-reply@projecthub.example';
     const prodServer = await bootTestApp();
     stdout.lines.length = 0;
 

@@ -17,16 +17,19 @@ import {
   PrimaryGeneratedColumn,
   type EntityManager,
 } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Public } from '../src/common/access/index.js';
 import {
   DatabaseModule,
   TransactionRunner,
 } from '../src/common/database/index.js';
+import { captureError } from './support/capture-error.js';
 import {
   captureStdout,
   type CapturedStdout,
 } from './support/capture-stdout.js';
 import { createTestApp } from './support/create-test-app.js';
+import { useTestEnv } from './support/test-env.js';
 
 const PROJECT_ID = '6f1f3c52-3c0b-4b8e-9d55-0f3c8f6d2a01';
 const SECRET_EMAIL = 'ana.reconocible@example.com';
@@ -111,6 +114,7 @@ class CreateProjectUseCase {
   }
 }
 
+@Public()
 @Controller('test-database')
 class DatabaseProbeController {
   constructor(private readonly dataSource: DataSource) {}
@@ -128,26 +132,15 @@ class DatabaseProbeController {
 })
 class TestFeatureModule {}
 
-async function captureError(work: Promise<unknown>): Promise<unknown> {
-  try {
-    await work;
-  } catch (error: unknown) {
-    return error;
-  }
-  throw new Error('Expected the operation to fail');
-}
-
 describe('Database', () => {
-  const originalEnv = { ...process.env };
+  useTestEnv({ LOG_LEVEL: 'info' });
+
   let app: INestApplication;
   let dataSource: DataSource;
   let stdout: CapturedStdout;
 
   beforeEach(async () => {
     stdout = captureStdout();
-    process.env['NODE_ENV'] = 'test';
-    process.env['LOG_LEVEL'] = 'info';
-    process.env['DATABASE_URL'] = inject('databaseUrl');
 
     app = await createTestApp(TestFeatureModule);
     dataSource = app.get(DataSource);
@@ -168,7 +161,6 @@ describe('Database', () => {
     await dataSource.query('DROP TABLE test_projects, test_activity');
     await app.close();
     stdout.restore();
-    process.env = { ...originalEnv };
   });
 
   async function countRows(): Promise<unknown> {

@@ -8,9 +8,11 @@ import {
   type CapturedStdout,
 } from './support/capture-stdout.js';
 import { DatabaseProxy } from './support/database-proxy.js';
+import { useTestEnv } from './support/test-env.js';
 
 describe('Health endpoints', () => {
-  const originalEnv = { ...process.env };
+  useTestEnv({ LOG_LEVEL: 'info' });
+
   let proxy: DatabaseProxy;
   let app: INestApplication;
   let server: Server;
@@ -20,8 +22,6 @@ describe('Health endpoints', () => {
     stdout = captureStdout();
     proxy = new DatabaseProxy(inject('databaseUrl'));
     await proxy.start();
-    process.env['NODE_ENV'] = 'test';
-    process.env['LOG_LEVEL'] = 'info';
     process.env['DATABASE_URL'] = proxy.url;
     app = await createApp();
     await app.init();
@@ -32,7 +32,6 @@ describe('Health endpoints', () => {
     await proxy.stop();
     await app.close();
     stdout.restore();
-    process.env = { ...originalEnv };
   });
 
   it('GET /health/ready responds 200 while the database is available', async () => {

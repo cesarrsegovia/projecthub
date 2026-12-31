@@ -1,6 +1,6 @@
 # ProjectHub — ERD y diccionario de datos
 
-Versión 1.0 · Aprobado · PostgreSQL · Todavía sin migraciones
+Versión 1.1 · Aprobado · PostgreSQL · Migradas: `users`, `sessions` y `password_reset_tokens`
 
 ## Diagrama
 
@@ -31,7 +31,7 @@ erDiagram
 ## Convenciones
 
 - PK `id UUID`, salvo en las tablas de unión.
-- Fechas en `TIMESTAMPTZ`. `created_at` y `updated_at` son `NOT NULL`.
+- Fechas en `TIMESTAMPTZ`. `created_at` y `updated_at` son `NOT NULL`. `sessions` y `password_reset_tokens` solo llevan `created_at`.
 - Toda FK usa `ON DELETE RESTRICT`.
 - Toda tabla del tenant lleva `organization_id NOT NULL`.
 - Las tablas referenciadas dentro del tenant declaran `UNIQUE (organization_id, id)`, y las hijas usan FK compuesta. Así PostgreSQL rechaza cruces entre organizaciones.
@@ -43,7 +43,7 @@ erDiagram
 |---|---|---|
 | `users` | `id`, `email`, `password_hash` NULL, `first_name`, `last_name`, `status`, `anonymized_at` NULL | único `lower(email)`; `status` en ACTIVE, DISABLED, ANONYMIZED; `password_hash` obligatorio si ACTIVE |
 | `organizations` | `id`, `name`, `slug`, `archived_at` NULL | `slug` único |
-| `sessions` | `id`, `user_id`, `refresh_token_hash`, `expires_at`, `revoked_at` NULL | hash único |
+| `sessions` | `id`, `user_id`, `token_hash`, `expires_at`, `revoked_at` NULL | hash único |
 | `password_reset_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `used_at` NULL | hash único |
 
 ## Tablas del tenant

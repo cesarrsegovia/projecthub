@@ -2,16 +2,16 @@
 
 ProjectHub es un SaaS de gestión de proyectos para organizaciones que trabajan con equipos, proyectos y tareas. Varias organizaciones comparten la misma plataforma, y una persona puede pertenecer a más de una. Forma parte de un portfolio de arquitecturas backend; esta es la del monolito modular, con NestJS y PostgreSQL.
 
-**Estado:** el diseño y la base técnica ([fase 0](#hoja-de-ruta)) están terminados, y el CI pasa en GitHub.
+**Estado:** están terminados el diseño, la base técnica y la identidad de las personas ([fases 0 y 1](#hoja-de-ruta)).
 
-- **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker.
-- **Pendiente:** todas las funciones de negocio, con sus módulos, tablas y migraciones.
+- **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker. De la [fase 1](docs/plan/plan.md#fase-1) están el registro, el inicio y cierre de sesión, la recuperación y el cambio de contraseña, el perfil y el control de acceso por sesión.
+- **Pendiente:** organizaciones, equipos, proyectos y tareas, con sus tablas. Tampoco hay frontend: la API se prueba desde Swagger.
 
 Para levantarlo, ver [Puesta en marcha](#puesta-en-marcha).
 
 ## Desafíos técnicos
 
-De estos cuatro, hoy solo está implementada la verificación de los límites entre módulos. Los otros tres describen el diseño aprobado.
+De estos cuatro, hoy están implementados la verificación de los límites entre módulos y, del aislamiento, el control de acceso por sesión. El resto describe el diseño aprobado.
 
 ### Aislamiento entre organizaciones
 
@@ -20,7 +20,7 @@ Un `WHERE` olvidado o un ID ajeno no deberían mezclar datos de dos clientes. El
 - **En la base:** cada tabla del tenant lleva `organization_id`, y las relaciones usan claves foráneas compuestas. PostgreSQL rechaza, por ejemplo, una tarea de una organización que apunte a un proyecto de otra.
 - **En la aplicación:** la organización viaja en la URL, se valida contra una membresía activa y toda consulta filtra por ella.
 
-El control de acceso será global: toda ruta exigirá sesión salvo que se marque como pública, y toda ruta de una organización exigirá una membresía activa. Así, un endpoint nuevo nacerá protegido. Todavía no está implementado. Ver [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md).
+El control de acceso es global: toda ruta exige sesión salvo que se marque como pública, así que un endpoint nuevo nace protegido. En la fase 2, toda ruta de una organización exigirá además una membresía activa. Ver [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md).
 
 Las claves foráneas impiden relaciones cruzadas, pero no lecturas indebidas. Por eso se planifican tests E2E de aislamiento, y Row-Level Security queda como segunda capa para una etapa posterior. Ver [ADR-0001](docs/architecture/adr/0001-estrategia-multi-tenant.md).
 
@@ -36,7 +36,7 @@ Un monolito modular se degrada si cualquier archivo puede importar cualquier otr
 
 `npm run lint:boundaries` lo verifica con 19 reglas de dependency-cruiser. Falla si un cambio importa archivos internos de otro módulo, crea un ciclo o usa un módulo fuera del mapa de dependencias. También controla que el código común no dependa de los módulos y que las reglas de dominio no dependan del framework ni de la base. Un segundo comando, `npm run test:boundaries`, comprueba con ejemplos que cada regla detecte lo que debe. El workflow de CI incluye ambos.
 
-Los módulos de negocio todavía no existen, así que las reglas quedan listas para cuando se agreguen. La propiedad de las tablas no entra en este control. Ver la [especificación](docs/plan/tareas/T03-limites-modulos.md).
+Por ahora solo existe el módulo `identity`; las reglas ya contemplan los demás. La propiedad de las tablas no entra en este control. Ver la [especificación](docs/plan/tareas/T03-limites-modulos.md).
 
 ### Baja transaccional de un miembro
 
@@ -76,7 +76,7 @@ Las responsabilidades de cada módulo, su estructura interna y el recorrido de a
 
 ## Modelo de datos
 
-Este es el núcleo del modelo diseñado; ninguna de estas tablas está creada todavía. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan personas con equipos y proyectos, y equipos con proyectos.
+Este es el núcleo del modelo diseñado; de estas tablas, por ahora solo está creada `users`. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan personas con equipos y proyectos, y equipos con proyectos.
 
 ```mermaid
 erDiagram
@@ -101,6 +101,7 @@ El modelo completo, con columnas, restricciones e índices, está en el [ERD y d
 | [ADR-0002](docs/architecture/adr/0002-politica-de-borrado.md): borrado según la entidad | Conserva el historial y permite anonimizar los datos personales | Las consultas deben excluir lo archivado y lo borrado |
 | [ADR-0003](docs/architecture/adr/0003-orm.md): TypeORM sin sincronización automática | Admite las FK compuestas, los `CHECK` y el bloqueo de filas que usa el modelo | Algunos índices se escriben en SQL y las migraciones se revisan a mano |
 | [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md): control de acceso global | Un olvido en un módulo no deja una ruta expuesta | Hace falta un test que recorra las rutas y detecte las públicas no previstas |
+| [ADR-0005](docs/architecture/adr/0005-sesion.md): sesión en la base, con cookie | Cerrar una sesión tiene efecto inmediato y no hay claves de firma ni rotación | Una consulta más por request, y el frontend debe compartir dominio con la API |
 
 ## Stack
 
@@ -124,9 +125,9 @@ Los comandos son los mismos en Windows (PowerShell) y Linux.
 ### Requisitos
 
 - Git.
-- Node.js 24, la versión que indica `.nvmrc`. Incluye npm.
+- Node.js 24.7 o posterior de la serie 24, que es la que indica `.nvmrc`. Incluye npm.
 - Docker con Compose: Docker Desktop, o Docker Engine con su plugin. Tiene que estar abierto. Se probó con Docker 29 y Compose 5.
-- Los puertos 3000 (API) y 5433 (PostgreSQL) libres.
+- Los puertos 3000 (API), 5433 (PostgreSQL), 1025 y 8025 (Mailpit, el correo de desarrollo) libres.
 
 ### Pasos
 
@@ -144,19 +145,40 @@ Los comandos son los mismos en Windows (PowerShell) y Linux.
    cp .env.example .env
    ```
 
-3. Levantá PostgreSQL y esperá a que esté listo:
+3. Levantá PostgreSQL y Mailpit, y esperá a que estén listos:
 
    ```sh
    docker compose up -d --wait
    ```
 
-4. Arrancá la API, que se reinicia al cambiar el código:
+4. Creá las tablas:
+
+   ```sh
+   npm run migration:run
+   ```
+
+5. Arrancá la API, que se reinicia al cambiar el código:
 
    ```sh
    npm run start:dev
    ```
 
-No hace falta aplicar migraciones, porque todavía no hay ninguna.
+Repetí el paso 4 cuando una actualización traiga migraciones nuevas.
+
+### Variables de entorno
+
+| Variable | Para qué sirve | Si falta |
+|---|---|---|
+| `DATABASE_URL` | Conexión a PostgreSQL | La API no arranca |
+| `APP_URL` | Dirección del frontend, sin ruta. En producción debe usar `https`, salvo en `localhost` | `http://localhost:5173`. En producción no arranca |
+| `SMTP_URL` | Servidor de correo | `smtp://localhost:1025`. En producción no arranca |
+| `MAIL_FROM` | Remitente de los correos | `no-reply@projecthub.localhost`. En producción no arranca |
+| `TRUST_PROXY_HOPS` | Cantidad de proxies delante de la API, para conocer la IP real | `0` |
+| `PORT` | Puerto de la API | `3000` |
+| `LOG_LEVEL` | Detalle de los logs | `info` |
+| `NODE_ENV` | `development`, `test` o `production` | `development` |
+
+Los caracteres especiales de usuarios y contraseñas dentro de una URL se codifican: `/` es `%2F`.
 
 ### Comprobar que funciona
 
@@ -166,11 +188,23 @@ Abrí estas direcciones en el navegador:
 |---|---|
 | <http://localhost:3000/health/live> | `200` con `"status":"ok"`: el proceso responde. No depende de la base |
 | <http://localhost:3000/health/ready> | `200` con `"database":{"status":"up"}`. Si la base no contesta, `503` |
-| <http://localhost:3000/docs> | Documentación de la API con Swagger. No se publica con `NODE_ENV=production` |
+| <http://localhost:3000/docs> | Documentación de la API con Swagger, para probar las rutas. No se publica con `NODE_ENV=production` |
+| <http://localhost:8025> | Mailpit: los correos que envía la API en desarrollo, que no salen a internet |
+
+Fuera del navegador, por ejemplo con `curl` o Postman, los `POST` y `PATCH` deben enviar la cabecera `Origin` con el valor de `APP_URL`. Sin ella, la API responde `403` ([ADR-0005](docs/architecture/adr/0005-sesion.md)).
+
+### Probar el recorrido
+
+Desde <http://localhost:3000/docs>:
+
+1. Creá una cuenta con `POST /auth/register`. La contraseña necesita al menos 15 caracteres. La sesión queda iniciada, y `GET /me` devuelve tu perfil.
+2. Pedí recuperar la contraseña con `POST /auth/forgot-password` y abrí el correo en <http://localhost:8025>.
+3. El enlace del correo apunta a la pantalla de un frontend que todavía no existe. Copiá lo que sigue a `#token=` y envialo con la contraseña nueva a `POST /auth/reset-password`. El enlace dura 30 minutos y sirve una sola vez.
+4. Recuperar la contraseña cierra todas las sesiones. Volvé a entrar con `POST /auth/login`.
 
 ### Detener
 
-`Ctrl+C` detiene la API. `docker compose down` detiene la base y conserva los datos; `docker compose down -v` también los borra.
+`Ctrl+C` detiene la API. `docker compose down` detiene la base y Mailpit, y conserva los datos de la base; `docker compose down -v` también los borra.
 
 ## Comandos
 
@@ -193,7 +227,7 @@ Todos necesitan `npm ci`. La última columna indica qué más hace falta.
 | | `npm run migration:generate -- src/common/database/migrations/Nombre` | Crea una migración con las diferencias entre las entidades y la base | `.env`, base levantada y migraciones al día |
 | | `npm run migration:run:prod` | Aplica las pendientes desde `dist/` | `build`, `.env` y base levantada |
 
-Hoy `migration:run` y `migration:revert` terminan bien sin nada que hacer, y `migration:generate` falla con `No changes in database schema were found` porque no hay entidades. Toda migración generada se revisa a mano antes de aceptarla ([ADR-0003](docs/architecture/adr/0003-orm.md)).
+`migration:generate` termina con error y el mensaje `No changes in database schema were found` cuando la base ya coincide con las entidades. Toda migración generada se revisa a mano antes de aceptarla ([ADR-0003](docs/architecture/adr/0003-orm.md)).
 
 ### Imagen Docker
 
@@ -201,7 +235,7 @@ Construir la imagen solo requiere Docker. Para ejecutarla, este ejemplo usa la b
 
 ```sh
 docker build -t projecthub .
-docker run -d --rm --name projecthub-api --network projecthub_default -p 3000:3000 -e DATABASE_URL=postgresql://projecthub:projecthub@postgres:5432/projecthub projecthub
+docker run -d --rm --name projecthub-api --network projecthub_default -p 3000:3000 -e APP_URL=http://localhost:5173 -e SMTP_URL=smtp://mailpit:1025 -e MAIL_FROM=no-reply@projecthub.localhost -e DATABASE_URL=postgresql://projecthub:projecthub@postgres:5432/projecthub projecthub
 ```
 
 La API responde en las mismas direcciones, salvo `/docs`, porque la imagen usa `NODE_ENV=production`. `docker logs projecthub-api` muestra sus logs y `docker stop projecthub-api` la detiene y elimina el contenedor.
@@ -228,7 +262,7 @@ docker run --rm --network projecthub_default -e DATABASE_URL=postgresql://projec
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0. Base | Esqueleto de la API, conexión a la base, límites entre módulos, Docker y CI | Terminada |
-| 1. Identidad | Registro, sesión y recuperación de contraseña | Pendiente |
+| 1. Identidad | Registro, sesión, recuperación de contraseña y perfil | Terminada |
 | 2. Organizaciones | Actividad, invitaciones, roles y tests de aislamiento | Pendiente |
 | 3. Trabajo | Equipos, proyectos y tareas, con tests de sus permisos | Pendiente |
 | 4. Cierre funcional | Baja transaccional, eliminación de cuenta, resumen y tests del resto de los permisos | Pendiente |
@@ -242,6 +276,7 @@ docker run --rm --network projecthub_default -e DATABASE_URL=postgresql://projec
   - [ADR-0002: Política de borrado](docs/architecture/adr/0002-politica-de-borrado.md)
   - [ADR-0003: ORM](docs/architecture/adr/0003-orm.md)
   - [ADR-0004: Control de acceso global](docs/architecture/adr/0004-control-de-acceso-global.md)
+  - [ADR-0005: Sesión en la base de datos](docs/architecture/adr/0005-sesion.md)
 - **Dominio**
   - [Reglas de negocio](docs/domain/reglas-de-negocio.md)
   - [Matriz de permisos](docs/domain/permisos.md)

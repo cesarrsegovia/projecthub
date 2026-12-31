@@ -20,6 +20,7 @@ import {
   type CapturedStdout,
 } from './support/capture-stdout.js';
 import { DatabaseProxy } from './support/database-proxy.js';
+import { useTestEnv } from './support/test-env.js';
 
 const QUERY_TIMEOUT_MS = 1_000;
 const POOL_SIZE = 10;
@@ -35,7 +36,8 @@ vi.mock('../src/common/database/database.timeouts.js', () => ({
 }));
 
 describe('Database timeouts', () => {
-  const originalEnv = { ...process.env };
+  useTestEnv({ LOG_LEVEL: 'info' });
+
   let proxy: DatabaseProxy;
   let app: INestApplication | undefined;
   let stdout: CapturedStdout;
@@ -44,8 +46,6 @@ describe('Database timeouts', () => {
     stdout = captureStdout();
     proxy = new DatabaseProxy(inject('databaseUrl'));
     await proxy.start();
-    process.env['NODE_ENV'] = 'test';
-    process.env['LOG_LEVEL'] = 'info';
     process.env['DATABASE_URL'] = proxy.url;
   });
 
@@ -54,7 +54,6 @@ describe('Database timeouts', () => {
     app = undefined;
     await proxy.stop();
     stdout.restore();
-    process.env = { ...originalEnv };
   });
 
   async function start() {

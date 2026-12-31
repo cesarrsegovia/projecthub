@@ -22,6 +22,22 @@ export class AppConfigService {
     return this.configService.get('DATABASE_URL', { infer: true });
   }
 
+  get appUrl(): string {
+    return this.configService.get('APP_URL', { infer: true });
+  }
+
+  get smtpUrl(): string {
+    return this.configService.get('SMTP_URL', { infer: true });
+  }
+
+  get mailFrom(): string {
+    return this.configService.get('MAIL_FROM', { infer: true });
+  }
+
+  get trustProxyHops(): number {
+    return this.configService.get('TRUST_PROXY_HOPS', { infer: true });
+  }
+
   get isProduction(): boolean {
     return this.nodeEnv === 'production';
   }

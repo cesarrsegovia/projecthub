@@ -9,8 +9,10 @@ import {
   HealthCheckService,
   type HealthCheckResult,
 } from '@nestjs/terminus';
+import { Public } from '../access/index.js';
 import { DatabaseHealthIndicator } from './database.health-indicator.js';
 
+@Public()
 @ApiTags('health')
 @Controller('health')
 export class HealthController {

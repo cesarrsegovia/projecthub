@@ -32,7 +32,7 @@ flowchart TD
 
 | Módulo | Tablas propias | Casos de uso |
 |---|---|---|
-| `identity` | `users`, `sessions`, `password_reset_tokens` | Registrarse, iniciar y cerrar sesión, renovar sesión, recuperar y cambiar contraseña, editar perfil |
+| `identity` | `users`, `sessions`, `password_reset_tokens` | Registrarse, iniciar y cerrar sesión, recuperar y cambiar contraseña, editar perfil. La sesión se renueva sola ([ADR-0005](adr/0005-sesion.md)) |
 | `organizations` | `organizations`, `organization_memberships`, `invitations` | Crear, editar, archivar y restaurar; listar mis organizaciones y miembros; cambiar rol; invitar, reenviar, revocar, aceptar y rechazar invitación |
 | `teams` | `teams`, `team_memberships` | Crear, editar, archivar y restaurar; agregar y quitar integrantes |
 | `projects` | `projects`, `project_memberships`, `project_teams` | Crear, editar, archivar y restaurar; cambiar visibilidad; gestionar participantes y equipos; consultar la actividad del proyecto |
@@ -49,7 +49,8 @@ flowchart TD
 2. Un módulo solo importa el `index.ts` de otro, nunca sus archivos internos.
 3. Excepción: `dashboard` puede leer tablas ajenas con consultas de solo lectura.
 4. Una transacción puede abarcar varios módulos. El caso de uso la abre y los servicios participan en ella.
-5. El CI verifica la regla 2, la ausencia de ciclos, el mapa de dependencias y que `common` y `domain/` no importen lo que no deben ([T03](../plan/tareas/T03-limites-modulos.md)).
+5. Las relaciones entre entidades son de un solo lado: `Session` conoce a `User`, no al revés. Entre módulos no hay relaciones de TypeORM, solo el ID y la FK en la migración.
+6. El CI verifica la regla 2, la ausencia de ciclos, el mapa de dependencias y que `common` y `domain/` no importen lo que no deben ([T03](../plan/tareas/T03-limites-modulos.md)).
 
 ## Estructura
 
@@ -57,7 +58,7 @@ flowchart TD
 src/
 ├── main.ts
 ├── app.module.ts
-├── common/            configuración, base de datos, logs, errores, correo
+├── common/            configuración, base de datos, logs, errores, control de acceso, reglas de email, tareas en segundo plano, correo
 └── modules/
     └── projects/
         ├── index.ts          API pública del módulo
