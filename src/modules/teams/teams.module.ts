@@ -8,6 +8,7 @@ import { CreateTeamUseCase } from './application/create-team.use-case.js';
 import { GetTeamUseCase } from './application/get-team.use-case.js';
 import { ListTeamsUseCase } from './application/list-teams.use-case.js';
 import { ListTeamMembersUseCase } from './application/members/list-team-members.use-case.js';
+import { MemberTeamsService } from './application/members/member-teams.service.js';
 import { PutTeamMemberUseCase } from './application/members/put-team-member.use-case.js';
 import { RemoveTeamMemberUseCase } from './application/members/remove-team-member.use-case.js';
 import { RestoreTeamUseCase } from './application/restore-team.use-case.js';
@@ -35,6 +36,7 @@ import { TeamsRepository } from './persistence/teams.repository.js';
     GetTeamUseCase,
     ListTeamMembersUseCase,
     ListTeamsUseCase,
+    MemberTeamsService,
     PutTeamMemberUseCase,
     RemoveTeamMemberUseCase,
     RestoreTeamUseCase,
@@ -44,6 +46,6 @@ import { TeamsRepository } from './persistence/teams.repository.js';
     TeamsRepository,
     UpdateTeamUseCase,
   ],
-  exports: [TeamDirectoryService],
+  exports: [MemberTeamsService, TeamDirectoryService],
 })
 export class TeamsModule {}

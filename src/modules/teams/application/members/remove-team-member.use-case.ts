@@ -28,7 +28,6 @@ export class RemoveTeamMemberUseCase {
         teamId,
         actorUserId,
       );
-      // Also who left the organization: the row is still there.
       const removed = isUUID(userId, 'loose')
         ? await this.memberships.remove(
             manager,

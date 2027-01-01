@@ -19,4 +19,17 @@ export class ActivityService {
     assertValidActivityAction(input.action);
     await this.activityLogs.insert(manager, input);
   }
+
+  /** `record()` for several facts, in one statement. Without any, it does nothing. */
+  async recordMany(
+    manager: EntityManager,
+    inputs: readonly RecordActivityInput[],
+  ): Promise<void> {
+    for (const { action } of inputs) {
+      assertValidActivityAction(action);
+    }
+    if (inputs.length > 0) {
+      await this.activityLogs.insertMany(manager, inputs);
+    }
+  }
 }

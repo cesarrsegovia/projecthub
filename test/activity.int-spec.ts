@@ -5,6 +5,7 @@ import { createApp } from '../src/app.setup.js';
 import { TransactionRunner } from '../src/common/database/index.js';
 import type { Page } from '../src/common/pagination/index.js';
 import { ActivityService } from '../src/modules/activity/index.js';
+import { readProjectActivity } from './support/activity.js';
 import { readApiDocument } from './support/api-document.js';
 import { IdentityClient } from './support/identity-client.js';
 import {
@@ -14,6 +15,7 @@ import {
   type TestUser,
 } from './support/organizations.js';
 import { listPages } from './support/pages.js';
+import { insertProject } from './support/projects.js';
 import { useTestEnv } from './support/test-env.js';
 
 interface ActivityBody {
@@ -223,6 +225,39 @@ describe('Activity', () => {
         resourceId: id,
         actorUserId: ana.id,
       },
+    ]);
+  });
+
+  it('records many facts at once, each with its own data and in order', async () => {
+    const organizationId = await insertOrganizationFor(app, ana);
+    const projectId = await insertProject(app, organizationId, ana.id);
+    const fact = {
+      organizationId,
+      resourceType: 'organization',
+      resourceId: organizationId,
+    };
+    const metadata = {
+      text: `"quotes", {braces}, \\ and 'NULL'`,
+      count: 2,
+      fields: ['name', 'NULL'],
+    };
+    const query = vi.spyOn(dataSource, 'query');
+
+    await app.get(TransactionRunner, { strict: false }).run((manager) =>
+      app.get(ActivityService, { strict: false }).recordMany(manager, [
+        { ...fact, action: 'test.first', actorUserId: ana.id, metadata },
+        { ...fact, action: 'test.second', actorUserId: null, projectId },
+        { ...fact, action: 'test.third', actorUserId: null, metadata: {} },
+      ]),
+    );
+
+    const inserts = query.mock.calls.filter(([sql]) => sql.includes('INSERT'));
+    expect(inserts).toHaveLength(1);
+    const saved = { ...fact, actorUserId: null, projectId: null };
+    expect(await readProjectActivity(dataSource)).toEqual([
+      { ...saved, action: 'test.first', actorUserId: ana.id, metadata },
+      { ...saved, action: 'test.second', projectId, metadata: null },
+      { ...saved, action: 'test.third', metadata: {} },
     ]);
   });
 

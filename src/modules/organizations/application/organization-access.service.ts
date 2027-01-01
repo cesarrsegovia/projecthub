@@ -14,7 +14,7 @@ import type { MemberOrganization } from './organizations.types.js';
 export interface OrganizationAccessRequirement {
   /** Without them, being a member is enough. */
   readonly roles?: readonly OrganizationRole[] | undefined;
-  /** To read, or to restore it. */
+  /** To read, to restore it, or to leave it. */
   readonly allowArchived?: boolean;
 }
 

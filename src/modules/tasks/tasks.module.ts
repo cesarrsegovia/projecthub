@@ -5,6 +5,7 @@ import { ActivityModule } from '../activity/index.js';
 import { OrganizationsModule } from '../organizations/index.js';
 import { ProjectsModule } from '../projects/index.js';
 import { AssignTaskUseCase } from './application/assignees/assign-task.use-case.js';
+import { MemberAssignmentsService } from './application/assignees/member-assignments.service.js';
 import { UnassignTaskUseCase } from './application/assignees/unassign-task.use-case.js';
 import { WithdrawnParticipantService } from './application/assignees/withdrawn-participant.service.js';
 import { CommentAccessService } from './application/comments/comment-access.service.js';
@@ -51,6 +52,7 @@ import { TasksRepository } from './persistence/tasks.repository.js';
     GetTaskUseCase,
     ListCommentsUseCase,
     ListTasksUseCase,
+    MemberAssignmentsService,
     PeopleService,
     TaskAccessService,
     TaskAssignmentsRepository,
@@ -60,5 +62,6 @@ import { TasksRepository } from './persistence/tasks.repository.js';
     UpdateTaskUseCase,
     WithdrawnParticipantService,
   ],
+  exports: [MemberAssignmentsService],
 })
 export class TasksModule {}

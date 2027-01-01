@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
 import type { OrganizationRole } from '../../../../common/access/index.js';
@@ -13,6 +13,7 @@ import {
   insufficientRoleException,
   memberNotFoundException,
 } from '../organization.exceptions.js';
+import { LastOwnerService } from './last-owner.service.js';
 import { MemberProfilesService } from './member-profiles.service.js';
 import type { Member, Membership } from './members.types.js';
 
@@ -37,6 +38,7 @@ export class ChangeMemberRoleUseCase {
     private readonly access: OrganizationAccessService,
     private readonly memberships: OrganizationMembershipsRepository,
     private readonly profiles: MemberProfilesService,
+    private readonly lastOwner: LastOwnerService,
     private readonly backedInvitations: BackedInvitationsService,
     private readonly activity: ActivityService,
   ) {}
@@ -74,16 +76,7 @@ export class ChangeMemberRoleUseCase {
     { organizationId, actorUserId, role }: ChangeMemberRoleInput,
     { userId, role: currentRole }: Membership,
   ): Promise<void> {
-    // The lock of the organization keeps the count valid until the end.
-    if (
-      currentRole === 'OWNER' &&
-      (await this.memberships.countActiveOwners(manager, organizationId)) === 1
-    ) {
-      throw new ConflictException({
-        code: 'LAST_OWNER',
-        message: 'The organization needs at least one owner',
-      });
-    }
+    await this.lastOwner.assertIsNot(manager, organizationId, currentRole);
     await this.memberships.setRole(manager, organizationId, userId, role);
     await this.activity.record(manager, {
       organizationId,

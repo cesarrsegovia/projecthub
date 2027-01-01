@@ -57,6 +57,10 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRoute>> =
       roles: ['OWNER', 'ADMIN'],
       body: { role: 'MEMBER' },
     },
+    'DELETE /organizations/:organizationId/members/:userId': {
+      roles: ['OWNER', 'ADMIN'],
+    },
+    'POST /organizations/:organizationId/leave': { roles: ORGANIZATION_ROLES },
     'GET /organizations/:organizationId/invitations': {
       roles: ['OWNER', 'ADMIN'],
     },
@@ -175,6 +179,15 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRoute>> =
         roles: ORGANIZATION_ROLES,
         insertIds: insertProjectId,
       },
+    'GET /organizations/:organizationId/dashboard': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'GET /organizations/:organizationId/dashboard/projects': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'GET /organizations/:organizationId/my-tasks': {
+      roles: ORGANIZATION_ROLES,
+    },
     'POST /organizations/:organizationId/archive': { roles: ['OWNER'] },
     'POST /organizations/:organizationId/restore': { roles: ['OWNER'] },
     'POST /organizations/:organizationId/teams': {
@@ -210,4 +223,5 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRoute>> =
 /** The only ones that write while the organization is archived. */
 export const WRITES_ALLOWED_WHEN_ARCHIVED: readonly string[] = [
   'POST /organizations/:organizationId/restore',
+  'POST /organizations/:organizationId/leave',
 ];

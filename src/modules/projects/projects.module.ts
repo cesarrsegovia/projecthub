@@ -8,6 +8,7 @@ import { ArchiveProjectUseCase } from './application/archive-project.use-case.js
 import { CreateProjectUseCase } from './application/create-project.use-case.js';
 import { ListProjectsUseCase } from './application/list-projects.use-case.js';
 import { ListProjectMembersUseCase } from './application/members/list-project-members.use-case.js';
+import { MemberProjectsService } from './application/members/member-projects.service.js';
 import { ParticipantWithdrawalRegistry } from './application/members/participant-withdrawal.registry.js';
 import { ProjectParticipantsService } from './application/members/project-participants.service.js';
 import { PutProjectMemberUseCase } from './application/members/put-project-member.use-case.js';
@@ -51,6 +52,7 @@ import { ProjectsRepository } from './persistence/projects.repository.js';
     ListProjectMembersUseCase,
     ListProjectTeamsUseCase,
     ListProjectsUseCase,
+    MemberProjectsService,
     ParticipantWithdrawalRegistry,
     ProjectAccessService,
     ProjectMembershipsRepository,
@@ -66,6 +68,7 @@ import { ProjectsRepository } from './persistence/projects.repository.js';
   ],
   // Nest creates `ProjectGuard`, which needs it, in the module of each route.
   exports: [
+    MemberProjectsService,
     ParticipantWithdrawalRegistry,
     ProjectAccessService,
     ProjectParticipantsService,

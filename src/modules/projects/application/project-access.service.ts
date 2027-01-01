@@ -18,7 +18,10 @@ import {
   type ProjectWriteAction,
 } from '../domain/project-access.js';
 import { ProjectTeamsRepository } from '../persistence/project-teams.repository.js';
-import { ProjectsRepository } from '../persistence/projects.repository.js';
+import {
+  ProjectsRepository,
+  type VisibleProjectsQuery,
+} from '../persistence/projects.repository.js';
 import {
   insufficientProjectRoleException,
   projectArchivedException,
@@ -28,6 +31,7 @@ import type {
   AccessibleProject,
   ListedProject,
   ProjectWithRole,
+  VisibleProject,
 } from './projects.types.js';
 
 export interface ProjectCheckRequest {
@@ -48,12 +52,15 @@ export interface ProjectLockRequest {
   readonly action: ProjectWriteAction;
 }
 
-export interface ProjectListRequest {
+export interface VisibleProjectsRequest {
   /** As the organization guard resolved it. */
   readonly organization: OrganizationContext;
   readonly userId: string;
   /** Only the archived ones, or only the others. */
   readonly archived: boolean;
+}
+
+export interface ProjectListRequest extends VisibleProjectsRequest {
   readonly page: PageRequest;
 }
 
@@ -172,25 +179,16 @@ export class ProjectAccessService {
 
   /** The projects that the person can see, from the oldest to the newest. */
   async list({
-    organization: { organizationId, role },
-    userId,
-    archived,
     page,
+    ...request
   }: ProjectListRequest): Promise<Page<AccessibleProject>> {
-    const seesEveryProject = controlsEveryProject(role);
-    const { items, nextCursor } = await this.projects.listVisible({
-      organizationId,
-      userId,
-      seesEveryProject,
-      teamIds: seesEveryProject
-        ? []
-        : await this.teams.findActiveTeamIds(organizationId, userId),
-      archived,
+    const { items, nextCursor } = await this.projects.listVisible(
+      await this.toVisibleProjectsQuery(request),
       page,
-    });
+    );
     return {
       items: items.map((item) => {
-        const project = toAccessibleProject(role, item);
+        const project = toAccessibleProject(request.organization.role, item);
         if (project === undefined) {
           // The query and the policy disagree: better to fail than to show it.
           throw new Error('The listing has a project that the user cannot see');
@@ -198,6 +196,34 @@ export class ProjectAccessService {
         return project;
       }),
       nextCursor,
+    };
+  }
+
+  /**
+   * The same projects as `list()`, without pages and in no order. For totals:
+   * to show them, use `list()`.
+   */
+  async listAll(request: VisibleProjectsRequest): Promise<VisibleProject[]> {
+    return this.projects.listAllVisible(
+      await this.toVisibleProjectsQuery(request),
+    );
+  }
+
+  /** Asks for the teams only if the role does not already show everything. */
+  private async toVisibleProjectsQuery({
+    organization: { organizationId, role },
+    userId,
+    archived,
+  }: VisibleProjectsRequest): Promise<VisibleProjectsQuery> {
+    const seesEveryProject = controlsEveryProject(role);
+    return {
+      organizationId,
+      userId,
+      seesEveryProject,
+      teamIds: seesEveryProject
+        ? []
+        : await this.teams.findActiveTeamIds(organizationId, userId),
+      archived,
     };
   }
 

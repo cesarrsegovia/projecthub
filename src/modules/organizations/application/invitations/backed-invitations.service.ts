@@ -12,7 +12,7 @@ export interface RevokeBackedInvitationsInput {
   readonly actorUserId: string;
   /** The ones that the backer can no longer invite as. */
   readonly roles: readonly InvitationRole[];
-  /** For the activity: `inviter_role_changed`. */
+  /** For the activity: `inviter_role_changed` or `inviter_offboarded`. */
   readonly reason: string;
 }
 
@@ -41,15 +41,16 @@ export class BackedInvitationsService {
       backerUserId,
       roles,
     );
-    for (const { id, role } of revoked) {
-      await this.activity.record(manager, {
+    await this.activity.recordMany(
+      manager,
+      revoked.map(({ id, role }) => ({
         organizationId,
         actorUserId,
         action: 'invitation.revoked',
         resourceType: 'invitation',
         resourceId: id,
         metadata: { role, reason },
-      });
-    }
+      })),
+    );
   }
 }

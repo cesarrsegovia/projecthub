@@ -37,17 +37,24 @@ export class ActivityLogsRepository {
     );
   }
 
-  /**
-   * `created_at` is the current time, not `now()`, the one when the transaction
-   * began, which may have waited for a lock since then. The order by date is the
-   * one in which the facts were recorded. It is also the order of the changes
-   * only between transactions that exclude each other: most lock the
-   * organization as shared (ADR-0006), so two at once may be committed in
-   * another order.
-   */
   async insert(
     manager: EntityManager,
     entry: RecordActivityInput,
+  ): Promise<void> {
+    await this.insertMany(manager, [entry]);
+  }
+
+  /**
+   * One statement for any number of entries. `created_at` is the current time,
+   * not `now()`, the one when the transaction began, which may have waited for a
+   * lock since then. The order by date is the one in which the facts were
+   * recorded. It is also the order of the changes only between transactions that
+   * exclude each other: most lock the organization as shared (ADR-0006), so two
+   * at once may be committed in another order.
+   */
+  async insertMany(
+    manager: EntityManager,
+    entries: readonly RecordActivityInput[],
   ): Promise<void> {
     await manager.query(
       `INSERT INTO "activity_logs" (
@@ -60,15 +67,21 @@ export class ActivityLogsRepository {
          "metadata",
          "created_at"
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, clock_timestamp())`,
+       SELECT e.*, clock_timestamp()
+       FROM unnest(
+         $1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::uuid[],
+         $7::jsonb[]
+       ) e`,
       [
-        entry.organizationId,
-        entry.projectId ?? null,
-        entry.actorUserId,
-        entry.action,
-        entry.resourceType,
-        entry.resourceId,
-        entry.metadata === undefined ? null : JSON.stringify(entry.metadata),
+        entries.map(({ organizationId }) => organizationId),
+        entries.map(({ projectId }) => projectId ?? null),
+        entries.map(({ actorUserId }) => actorUserId),
+        entries.map(({ action }) => action),
+        entries.map(({ resourceType }) => resourceType),
+        entries.map(({ resourceId }) => resourceId),
+        entries.map(({ metadata }) =>
+          metadata === undefined ? null : JSON.stringify(metadata),
+        ),
       ],
     );
   }

@@ -15,7 +15,8 @@ const TEAM_MEMBERSHIP_COLUMNS = `
 
 /**
  * Every write method expects the caller to have locked the organization
- * (shared) and the team (exclusive) first (ADR-0006).
+ * (shared) and the team (exclusive) first (ADR-0006), or only the organization
+ * (exclusive) for `removeAllOf()`.
  */
 @Injectable()
 export class TeamMembershipsRepository {
@@ -104,9 +105,24 @@ export class TeamMembershipsRepository {
   }
 
   /**
-   * Everyone with a row in the team, also who is no longer a member of the
-   * organization: the rows stay until they are removed.
+   * Takes the person out of every team of the organization, also the archived
+   * ones, and returns the ids of those teams.
    */
+  async removeAllOf(
+    manager: EntityManager,
+    organizationId: string,
+    userId: string,
+  ): Promise<string[]> {
+    const [removed] = await manager.query<[Array<{ teamId: string }>, number]>(
+      `DELETE FROM "team_memberships"
+       WHERE "organization_id" = $1 AND "user_id" = $2
+       RETURNING "team_id" AS "teamId"`,
+      [organizationId, userId],
+    );
+    return removed.map(({ teamId }) => teamId);
+  }
+
+  /** Everyone in the team, in no particular order. */
   async listUserIds(organizationId: string, teamId: string): Promise<string[]> {
     const rows = await this.dataSource.query<Array<{ userId: string }>>(
       `SELECT "user_id" AS "userId"

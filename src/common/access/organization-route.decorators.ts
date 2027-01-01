@@ -15,6 +15,9 @@ export const ALLOWS_ARCHIVED_ORGANIZATION_KEY =
 export const OrganizationRoles = (...roles: OrganizationRole[]) =>
   SetMetadata(ORGANIZATION_ROLES_KEY, roles);
 
-/** Lets a route write while the organization is archived. Only to restore it. */
+/**
+ * Lets a route write while the organization is archived. Only to restore it or
+ * to leave it.
+ */
 export const AllowArchivedOrganization = () =>
   SetMetadata(ALLOWS_ARCHIVED_ORGANIZATION_KEY, true);

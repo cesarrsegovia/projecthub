@@ -35,4 +35,33 @@ describe('ActivityService', () => {
     await service.record(manager, validInput);
     expect(insert).toHaveBeenCalledExactlyOnceWith(manager, validInput);
   });
+
+  it('records several at once only if every action is valid', async () => {
+    const dataSource = Object.create(DataSource.prototype) as DataSource;
+    const repository = new ActivityLogsRepository(dataSource);
+    const insertMany = vi
+      .spyOn(repository, 'insertMany')
+      .mockResolvedValue(undefined);
+    const service = new ActivityService(repository);
+    const manager = Object.create(EntityManager.prototype) as EntityManager;
+    const input = {
+      organizationId: '00000000-0000-4000-8000-000000000001',
+      actorUserId: null,
+      action: 'project.member_removed' as const,
+      resourceType: 'project',
+      resourceId: '00000000-0000-4000-8000-000000000003',
+    };
+
+    await expect(
+      service.recordMany(manager, [
+        input,
+        { ...input, action: 'invalid' as ActivityAction },
+      ]),
+    ).rejects.toThrow('Activity action must have the form "resource.event"');
+    await service.recordMany(manager, []);
+    expect(insertMany).not.toHaveBeenCalled();
+
+    await service.recordMany(manager, [input, input]);
+    expect(insertMany).toHaveBeenCalledExactlyOnceWith(manager, [input, input]);
+  });
 });

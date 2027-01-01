@@ -377,4 +377,29 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 
 <!-- insertar: Fase 3 -->
 
+### Fase 4: Bajas y resumen
+
+#### T30 — Resumen y "mis tareas"
+
+2027-01-01 · Opus 5.6
+
+- Cualquier miembro activo ve el resumen de la organización (proyectos por estado y tareas pendientes, vencidas y completadas), el mismo avance por proyecto y la lista de sus tareas sin terminar. Solo cuentan los proyectos no archivados que esa persona puede ver, así que los números no revelan que existan otros.
+- La regla de visibilidad sigue escrita una sola vez, en `projects`, que ahora también ofrece todos los proyectos visibles sin paginar, para los totales. Los totales se suman de los mismos conteos por proyecto que muestra el listado.
+- "Hoy" depende de `timeZone`, un nombre IANA, `UTC` si falta. El instante sale del reloj de la base y el día se calcula en Node, una vez por pedido. Se rechazan los desplazamientos como `+03:00` y las abreviaturas que `Intl` acepta sin ser IANA: para él, `BST` es Bangladesh y no Londres.
+- "Mis tareas" se ordena por vencimiento, con las que no tienen fecha al final, y usa la paginación que ya existía, sin cambiarla.
+- Cada ruta hace siempre las mismas consultas. Con 200 proyectos y 20.000 tareas, la mediana y el p95 fueron 12,9 / 17,2 ms en el resumen, 12,5 / 16,0 ms en una página de 100 proyectos y 14,0 / 18,6 ms en una de 100 tareas propias entre 3.000. No se agregó ningún índice.
+- Limitación conocida: el resumen lee todas las tareas de los proyectos visibles en cada pedido, así que su tiempo crece con ellas.
+
+#### T28 — Baja de un miembro y salir de la organización
+
+2027-01-01 · Opus 5.6
+
+- Owner y Admin dan de baja a un miembro según la matriz de permisos, y cualquiera puede salir, también de una organización archivada. El último Owner activo no puede hacer ninguna de las dos cosas; esa regla está escrita una sola vez y la comparte el cambio de rol.
+- La persona pierde en una sola transacción sus asignaciones, participaciones, equipos y las invitaciones pendientes que respaldaba (RN-13), también en lo archivado y lo borrado. Sus tareas y comentarios quedan con su nombre. Si vuelve con una invitación, empieza sin nada de lo anterior.
+- Alcanza con bloquear la organización en exclusivo, porque toda escritura la bloquea al menos en compartido. Una baja simultánea con una asignación, un alta en un proyecto o un equipo, un comentario, una invitación o un proyecto nuevo no deja datos de quien ya no es miembro, en ninguno de los dos órdenes.
+- Cada módulo borra lo suyo con una sentencia, y la actividad puede registrar varios hechos en un solo `INSERT`. Una baja hace 16 consultas con cualquier cantidad de proyectos, equipos e invitaciones. El cambio de rol también registra así las invitaciones que revoca.
+- Un Owner que usa la ruta de baja sobre sí mismo queda registrado como `member.left`, porque nadie lo echó.
+
+<!-- insertar: Fase 4 -->
+
 <!-- nuevas fases -->

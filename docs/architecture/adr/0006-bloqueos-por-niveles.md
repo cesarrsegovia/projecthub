@@ -21,6 +21,8 @@ Se bloquea de afuera hacia adentro: **organización, proyecto, equipo, tarea, co
 | Cambiar una tarea o sus asignaciones | Compartido | Compartido | | Exclusivo |
 | Comentar | Compartido | Compartido | | Compartido |
 
+La baja de un miembro quita participantes, integrantes y asignaciones sin bloquear proyectos, equipos ni tareas: tiene la organización en exclusiva, y toda otra escritura necesita al menos el compartido.
+
 Después de cada bloqueo se releen, en otra sentencia, los permisos y el estado de ese nivel.
 
 ## Consecuencias

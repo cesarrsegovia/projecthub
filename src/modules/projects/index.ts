@@ -1,3 +1,4 @@
+export { MemberProjectsService } from './application/members/member-projects.service.js';
 export {
   ParticipantWithdrawalRegistry,
   type ParticipantWithdrawal,
@@ -10,6 +11,10 @@ export type {
   ProjectAccessLevel,
   ProjectWriteAction,
 } from './domain/project-access.js';
+export {
+  PROJECT_STATUSES,
+  type ProjectStatus,
+} from './domain/project-attributes.js';
 export {
   INSUFFICIENT_PROJECT_ROLE,
   PROJECT_ARCHIVED,

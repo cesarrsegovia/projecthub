@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
+/** Of a person in a project. */
+export interface RemovedAssignments {
+  readonly projectId: string;
+  readonly count: number;
+}
+
 /**
  * What is read of the assignments with each task is in `TasksRepository`. None
  * of these methods decides the access.
@@ -92,5 +98,28 @@ export class TaskAssignmentsRepository {
       [organizationId, projectId, userId],
     );
     return count;
+  }
+
+  /**
+   * Every assignment of a person in the organization, also the ones of deleted
+   * tasks and archived projects. Returns how many there were in each project
+   * that had any. The caller must have locked the organization as `'exclusive'`.
+   */
+  async removeAllInOrganization(
+    manager: EntityManager,
+    organizationId: string,
+    userId: string,
+  ): Promise<RemovedAssignments[]> {
+    return manager.query<RemovedAssignments[]>(
+      `WITH removed AS (
+         DELETE FROM "task_assignments"
+         WHERE "organization_id" = $1 AND "user_id" = $2
+         RETURNING "project_id"
+       )
+       SELECT "project_id" AS "projectId", count(*)::int AS "count"
+       FROM removed
+       GROUP BY "project_id"`,
+      [organizationId, userId],
+    );
   }
 }

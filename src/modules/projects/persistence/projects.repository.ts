@@ -12,6 +12,7 @@ import type {
   ListedProject,
   ProjectRecord,
   ProjectWithRole,
+  VisibleProject,
 } from '../application/projects.types.js';
 
 const PROJECT_COLUMNS = `
@@ -42,6 +43,31 @@ const READS_THROUGH_TEAM = `EXISTS (
              AND pt."team_id" = ANY($4::uuid[])
          )`;
 
+/**
+ * The only place that says which projects a listing has (RN-11 and RN-12). Its
+ * parameters, from `$1` to `$4`, are `visibleProjectsParameters()`.
+ */
+function fromVisibleProjects(archived: boolean): string {
+  return `${FROM_PROJECTS_WITH_ROLE}
+       WHERE p."organization_id" = $1
+         AND p."archived_at" ${archived ? 'IS NOT NULL' : 'IS NULL'}
+         AND (
+           $3::boolean
+           OR p."visibility" = 'PUBLIC'
+           OR m."role" IS NOT NULL
+           OR ${READS_THROUGH_TEAM}
+         )`;
+}
+
+function visibleProjectsParameters({
+  organizationId,
+  userId,
+  seesEveryProject,
+  teamIds,
+}: VisibleProjectsQuery): unknown[] {
+  return [organizationId, userId, seesEveryProject, teamIds];
+}
+
 export interface VisibleProjectsQuery {
   readonly organizationId: string;
   readonly userId: string;
@@ -52,7 +78,6 @@ export interface VisibleProjectsQuery {
   readonly seesEveryProject: boolean;
   readonly teamIds: readonly string[];
   readonly archived: boolean;
-  readonly page: PageRequest;
 }
 
 /** None of these methods decides the access: `ProjectAccessService` does. */
@@ -107,20 +132,16 @@ export class ProjectsRepository {
   }
 
   /** From the oldest to the newest. */
-  async listVisible({
-    organizationId,
-    userId,
-    seesEveryProject,
-    teamIds,
-    archived,
-    page,
-  }: VisibleProjectsQuery): Promise<Page<ListedProject>> {
+  async listVisible(
+    query: VisibleProjectsQuery,
+    page: PageRequest,
+  ): Promise<Page<ListedProject>> {
     const pagination = paginate({
       dateColumn: 'p."created_at"',
       idColumn: 'p."id"',
       direction: 'ASC',
       page,
-      parameters: [organizationId, userId, seesEveryProject, teamIds],
+      parameters: visibleProjectsParameters(query),
     });
     const rows = await this.dataSource.query<
       Array<ListedProject & PositionedRow>
@@ -129,19 +150,20 @@ export class ProjectsRepository {
          m."role" AS "projectRole",
          ${READS_THROUGH_TEAM} AS "readsThroughTeam",
          ${pagination.positionColumns}
-       ${FROM_PROJECTS_WITH_ROLE}
-       WHERE p."organization_id" = $1
-         AND p."archived_at" ${archived ? 'IS NOT NULL' : 'IS NULL'}
-         AND (
-           $3::boolean
-           OR p."visibility" = 'PUBLIC'
-           OR m."role" IS NOT NULL
-           OR ${READS_THROUGH_TEAM}
-         )
+       ${fromVisibleProjects(query.archived)}
          AND ${pagination.conditionOrderAndLimit}`,
       pagination.parameters,
     );
     return pagination.toPage(rows);
+  }
+
+  /** The same ones as `listVisible()`, all of them and in no order. */
+  listAllVisible(query: VisibleProjectsQuery): Promise<VisibleProject[]> {
+    return this.dataSource.query<VisibleProject[]>(
+      `SELECT p."id", p."status"
+       ${fromVisibleProjects(query.archived)}`,
+      visibleProjectsParameters(query),
+    );
   }
 
   /**

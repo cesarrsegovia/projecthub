@@ -21,8 +21,10 @@ import { ResendInvitationUseCase } from './application/invitations/resend-invita
 import { RevokeInvitationUseCase } from './application/invitations/revoke-invitation.use-case.js';
 import { ListOrganizationsUseCase } from './application/list-organizations.use-case.js';
 import { ChangeMemberRoleUseCase } from './application/members/change-member-role.use-case.js';
+import { LastOwnerService } from './application/members/last-owner.service.js';
 import { ListMembersUseCase } from './application/members/list-members.use-case.js';
 import { MemberProfilesService } from './application/members/member-profiles.service.js';
+import { MembershipRevocationService } from './application/members/membership-revocation.service.js';
 import { OrganizationMembersService } from './application/members/organization-members.service.js';
 import { OrganizationAccessService } from './application/organization-access.service.js';
 import { RestoreOrganizationUseCase } from './application/restore-organization.use-case.js';
@@ -70,10 +72,12 @@ import { OrganizationsRepository } from './persistence/organizations.repository.
     GetOrganizationUseCase,
     InvitationMailer,
     InvitationsRepository,
+    LastOwnerService,
     ListInvitationsUseCase,
     ListMembersUseCase,
     ListOrganizationsUseCase,
     MemberProfilesService,
+    MembershipRevocationService,
     OrganizationAccessService,
     OrganizationGuard,
     OrganizationMembersService,
@@ -89,6 +93,8 @@ import { OrganizationsRepository } from './persistence/organizations.repository.
     UpdateOrganizationUseCase,
   ],
   exports: [
+    LastOwnerService,
+    MembershipRevocationService,
     OrganizationAccessService,
     OrganizationGuard,
     OrganizationMembersService,

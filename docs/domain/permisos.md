@@ -53,4 +53,4 @@ Owner y Admin tienen control total. El resto actúa según su rol en `project_me
 - El responsable de un equipo (`is_lead`) es un dato informativo y no otorga permisos.
 - Un equipo archivado deja de dar la lectura de RN-12.
 - Un proyecto archivado conserva la lectura para quienes ya la tenían; toda escritura salvo restaurar devuelve `409`.
-- Recurso inexistente, de otra organización o sin acceso de lectura: `404`. Visible pero sin permiso para la acción: `403`. Con permiso pero archivado: `409`. Se evalúan en ese orden, primero para la organización y después para el recurso dentro de ella: en una organización archivada, toda escritura da `409` sin mirar el recurso.
+- Recurso inexistente, de otra organización o sin acceso de lectura: `404`. Visible pero sin permiso para la acción: `403`. Con permiso pero archivado: `409`. Se evalúan en ese orden, primero para la organización y después para el recurso dentro de ella: en una organización archivada, toda escritura da `409` sin mirar el recurso. Se exceptúan restaurarla, salir de ella y eliminar la propia cuenta.

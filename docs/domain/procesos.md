@@ -37,3 +37,5 @@ sequenceDiagram
         API-->>A: 204 No Content
     end
 ```
+
+Salir de la organización (`POST /organizations/:organizationId/leave`) sigue el mismo proceso sobre uno mismo. A diferencia de la baja, se permite con la organización archivada, salvo al último Owner.

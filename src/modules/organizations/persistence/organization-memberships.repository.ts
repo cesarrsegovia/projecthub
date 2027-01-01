@@ -144,4 +144,19 @@ export class OrganizationMembershipsRepository {
       [organizationId, userId, role],
     );
   }
+
+  /** The caller must have locked the organization. */
+  async revoke(
+    manager: EntityManager,
+    organizationId: string,
+    userId: string,
+  ): Promise<void> {
+    // Not `now()`, the time when the transaction began: it may have waited.
+    await manager.query(
+      `UPDATE "organization_memberships"
+       SET "status" = 'REVOKED', "revoked_at" = clock_timestamp()
+       WHERE "organization_id" = $1 AND "user_id" = $2`,
+      [organizationId, userId],
+    );
+  }
 }

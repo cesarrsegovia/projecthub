@@ -13,7 +13,7 @@ import type { Page } from '../src/common/pagination/index.js';
 import { ActivityService } from '../src/modules/activity/index.js';
 import { UserDirectoryService } from '../src/modules/identity/index.js';
 import { OrganizationMembersService } from '../src/modules/organizations/index.js';
-import { readActivity } from './support/activity.js';
+import { failActivity, readActivity } from './support/activity.js';
 import { describePath, readApiDocument } from './support/api-document.js';
 import { IdentityClient } from './support/identity-client.js';
 import {
@@ -731,16 +731,7 @@ describe('Members', () => {
         await join(eva, 'ADMIN');
         await insertBacked(eva);
         await insertBacked(eva);
-        const activity = app.get(ActivityService, { strict: false });
-        const record = activity.record.bind(activity);
-        vi.spyOn(activity, 'record').mockImplementation(
-          async (manager, entry) => {
-            if (entry.action === failing) {
-              throw new Error('activity failed');
-            }
-            await record(manager, entry);
-          },
-        );
+        failActivity(app, failing);
 
         await changeRole(ana, eva.id, 'MEMBER').expect(500);
 
@@ -855,6 +846,12 @@ describe('Members', () => {
         'patch',
         ['organizationId', 'userId'],
         ['200', '400', '401', '403', '404', '409'],
+      ],
+      // Of `offboarding`.
+      [
+        'delete',
+        ['organizationId', 'userId'],
+        ['204', '401', '403', '404', '409'],
       ],
     ]);
     expect(

@@ -148,9 +148,36 @@ Decisiones de la fase:
 | Ediciones simultáneas | Solo se guardan los campos enviados; en un mismo campo queda el último cambio |
 | Fuera de la fase | Restaurar tareas borradas, etiquetas, subtareas, adjuntos, menciones y búsqueda. "Mis tareas" va en la fase 4 |
 
+## Fase 4
+
+```mermaid
+flowchart LR
+    T28[T28 Baja y salida] --> T29[T29 Eliminar mi cuenta]
+    T29 --> T31[T31 Refactorización, permisos y README]
+    T30[T30 Resumen y mis tareas] --> T31
+```
+
+| Tarea | Implementa | Revisan | Paralelo |
+|---|---|---|---|
+| [T28](tareas/T28-baja-y-salida.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T30 |
+| [T29](tareas/T29-eliminar-cuenta.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
+| [T30](tareas/T30-resumen-y-mis-tareas.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T28 |
+| T31 | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
+
+Decisiones de la fase:
+
+| Tema | Decisión |
+|---|---|
+| Salir de una organización archivada | Se permite, salvo al último Owner. Dar de baja a otro, no |
+| Eliminar la cuenta | Consulta previa y confirmación con la contraseña. Inmediato, sin período de arrepentimiento |
+| Cuenta eliminada | Nombre fijo en sus tareas y comentarios, cuyo texto se conserva |
+| Invitaciones que había recibido | Se revocan y se borra su email |
+| Resumen | Totales y avance por proyecto, solo de los proyectos no archivados que cada persona ve |
+| Tarea vencida | Pendiente con fecha anterior a hoy, en el huso que indica el cliente; si falta, UTC |
+| "Mis tareas" | Por organización; solo las no terminadas, por fecha límite |
+
 ### A tener en cuenta en las próximas fases
 
-- **Fase 4:** la baja revoca las invitaciones que respaldaba el miembro (RN-13), con la operación que ya existe.
 - **Fase 5:** al desplegar, dar al menos 15 segundos para detener la API; elegir el proveedor de correo y evaluar un tope de correos por destinatario. Hoy una casilla puede recibir unas 30 invitaciones por hora de una misma persona.
 - **Sin fecha:** verificar emails. Hasta entonces, quien tenga el enlace de una invitación puede crear la cuenta con ese email y aceptarla.
 

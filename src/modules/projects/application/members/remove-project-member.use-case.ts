@@ -38,7 +38,6 @@ export class RemoveProjectMemberUseCase {
         userId: actorUserId,
         action: 'participant.manage',
       });
-      // Also who left the organization: the row is still there.
       const current = isUUID(userId, 'loose')
         ? await this.memberships.find(
             manager,

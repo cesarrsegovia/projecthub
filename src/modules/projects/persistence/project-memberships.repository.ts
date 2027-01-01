@@ -17,7 +17,7 @@ const PROJECT_MEMBERSHIP_COLUMNS = `
 /**
  * Every write method expects the caller to have locked the organization
  * (shared) and the project (exclusive) first, or to have just created the
- * project (ADR-0006).
+ * project (ADR-0006). `removeAllOf()` needs only the organization (exclusive).
  */
 @Injectable()
 export class ProjectMembershipsRepository {
@@ -94,9 +94,27 @@ export class ProjectMembershipsRepository {
   }
 
   /**
-   * Everyone with a row in the project, also who is no longer a member of the
-   * organization: the rows stay until they are removed.
+   * Takes the person out of every project of the organization, also the
+   * archived ones, and returns the ids of those projects. Their assignments
+   * must have been removed before.
    */
+  async removeAllOf(
+    manager: EntityManager,
+    organizationId: string,
+    userId: string,
+  ): Promise<string[]> {
+    const [removed] = await manager.query<
+      [Array<{ projectId: string }>, number]
+    >(
+      `DELETE FROM "project_memberships"
+       WHERE "organization_id" = $1 AND "user_id" = $2
+       RETURNING "project_id" AS "projectId"`,
+      [organizationId, userId],
+    );
+    return removed.map(({ projectId }) => projectId);
+  }
+
+  /** Everyone in the project, in no particular order. */
   async listUserIds(
     organizationId: string,
     projectId: string,

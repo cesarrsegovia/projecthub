@@ -35,6 +35,9 @@ export interface ListedProject extends ProjectWithRole {
   readonly readsThroughTeam: boolean;
 }
 
+/** What the totals need of each project that the person can see. */
+export type VisibleProject = Pick<ProjectRecord, 'id' | 'status'>;
+
 /** A project as someone who can see it does. */
 export interface AccessibleProject extends ProjectRecord {
   /** The level of that person. */

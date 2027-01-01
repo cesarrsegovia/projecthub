@@ -25,6 +25,13 @@ export function organizationArchivedException(): ConflictException {
   });
 }
 
+export function lastOwnerException(): ConflictException {
+  return new ConflictException({
+    code: 'LAST_OWNER',
+    message: 'The organization needs at least one owner',
+  });
+}
+
 export function memberNotFoundException(): NotFoundException {
   return new NotFoundException({
     code: 'MEMBER_NOT_FOUND',

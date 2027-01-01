@@ -40,7 +40,7 @@ flowchart TD
 | `tasks` | `tasks`, `task_assignments`, `task_comments` | Crear, editar, borrar, cambiar estado, asignar; comentar; vista Kanban |
 | `activity` | `activity_logs` | Registrar un hecho; consultar por organización y por proyecto |
 | `offboarding` | Ninguna | Dar de baja a un miembro; salir de la organización; eliminar mi cuenta |
-| `dashboard` | Ninguna | Resumen de proyectos, tareas pendientes, vencidas y completadas |
+| `dashboard` | Ninguna | Resumen de proyectos, tareas pendientes, vencidas y completadas; avance por proyecto; "mis tareas" |
 
 `offboarding` existe porque una baja modifica datos de cuatro módulos, y registra la actividad, en una sola transacción. Si la hiciera `organizations`, tendría que depender de `teams`, `projects` y `tasks`, y habría un ciclo.
 
@@ -88,7 +88,9 @@ Revoca todas las membresías con el mismo proceso de baja, cierra las sesiones y
 | Es el único miembro activo | La organización se archiva en la misma transacción |
 | La organización ya está archivada | No bloquea |
 
-Una organización archivada puede quedar sin Owner, y entonces no se puede restaurar desde la aplicación. La respuesta previa a confirmar debe advertirlo.
+Una organización archivada puede quedar sin Owner, y entonces no se puede restaurar desde la aplicación. Por eso hay una consulta previa, que dice qué pasará con cada organización. Después se confirma con la contraseña; es inmediato e irreversible.
+
+Sus tareas y comentarios quedan, con un nombre fijo en lugar del suyo. Las invitaciones pendientes que había recibido se revocan. Si vuelve a registrarse con el mismo email, es una cuenta nueva.
 
 ## Autorización de un request
 

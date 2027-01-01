@@ -66,8 +66,11 @@ export class PageQueryDto extends LimitQueryDto {
 
 /**
  * The query of a listing that uses `rankColumn`, whose values go from 1 to
- * `ranks`: `class ListTasksQueryDto extends RankedPageQueryDto(4) {}`. It does
- * not accept the cursors of the other listings, nor they accept its own.
+ * `ranks`: `class ListTasksQueryDto extends RankedPageQueryDto(4) {}`. It
+ * rejects the cursors without a rank, or with one greater than `ranks`, and the
+ * listings without ranks reject its own. The cursor of another listing with
+ * ranks is accepted if its rank fits: the page starts at a position that means
+ * nothing here, but it only has rows that the listing would show anyway.
  */
 export function RankedPageQueryDto(ranks: number): Type<PageQueryDto> {
   class RankedPageQuery extends LimitQueryDto implements PageQueryDto {
