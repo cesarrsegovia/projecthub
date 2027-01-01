@@ -31,6 +31,48 @@ export const PROJECT_ROUTES: Readonly<Record<string, ProjectRoute>> = {
   'POST /organizations/:organizationId/projects/:projectId/restore': {
     levels: ['FULL'],
   },
+  'GET /organizations/:organizationId/projects/:projectId/members': {
+    levels: EVERYONE,
+  },
+  'PUT /organizations/:organizationId/projects/:projectId/members/:userId': {
+    levels: ['FULL', 'LEAD'],
+    body: { role: 'VIEWER' },
+  },
+  'DELETE /organizations/:organizationId/projects/:projectId/members/:userId': {
+    levels: ['FULL', 'LEAD'],
+  },
+  'GET /organizations/:organizationId/projects/:projectId/teams': {
+    levels: EVERYONE,
+  },
+  'PUT /organizations/:organizationId/projects/:projectId/teams/:teamId': {
+    levels: ['FULL', 'LEAD'],
+  },
+  'DELETE /organizations/:organizationId/projects/:projectId/teams/:teamId': {
+    levels: ['FULL', 'LEAD'],
+  },
+  'GET /organizations/:organizationId/projects/:projectId/activity': {
+    levels: EVERYONE,
+  },
+  'POST /organizations/:organizationId/projects/:projectId/tasks': {
+    levels: ['FULL', 'LEAD', 'CONTRIBUTOR'],
+    body: { title: 'Launch' },
+  },
+  'GET /organizations/:organizationId/projects/:projectId/tasks': {
+    levels: EVERYONE,
+  },
+  'GET /organizations/:organizationId/projects/:projectId/tasks/board': {
+    levels: EVERYONE,
+  },
+  'GET /organizations/:organizationId/projects/:projectId/tasks/:taskId': {
+    levels: EVERYONE,
+  },
+  'PATCH /organizations/:organizationId/projects/:projectId/tasks/:taskId': {
+    levels: ['FULL', 'LEAD', 'CONTRIBUTOR'],
+    body: { title: 'Landing' },
+  },
+  'DELETE /organizations/:organizationId/projects/:projectId/tasks/:taskId': {
+    levels: ['FULL', 'LEAD'],
+  },
 };
 
 /** The only ones that write while the project is archived. */

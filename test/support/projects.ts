@@ -60,12 +60,30 @@ export async function insertProjectMembership(
   projectId: string,
   userId: string,
   role: 'LEAD' | 'CONTRIBUTOR' | 'VIEWER',
+  /** A PostgreSQL date. */
+  joinedAt = 'now',
 ): Promise<void> {
   await app.get(DataSource).query(
     `INSERT INTO "project_memberships"
-       ("organization_id", "project_id", "user_id", "role")
+       ("organization_id", "project_id", "user_id", "role", "joined_at")
+     VALUES ($1, $2, $3, $4, $5)`,
+    [organizationId, projectId, userId, role, joinedAt],
+  );
+}
+
+export async function insertProjectTeam(
+  app: INestApplication,
+  organizationId: string,
+  projectId: string,
+  teamId: string,
+  /** A PostgreSQL date. */
+  assignedAt = 'now',
+): Promise<void> {
+  await app.get(DataSource).query(
+    `INSERT INTO "project_teams"
+       ("organization_id", "project_id", "team_id", "assigned_at")
      VALUES ($1, $2, $3, $4)`,
-    [organizationId, projectId, userId, role],
+    [organizationId, projectId, teamId, assignedAt],
   );
 }
 

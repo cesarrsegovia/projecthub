@@ -1,3 +1,4 @@
+import { applyDecorators, type Type } from '@nestjs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -14,12 +15,24 @@ import type { PageRequest } from './page.js';
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 100;
 
-function IsCursor(): PropertyDecorator {
+/** `ranks` as `decodeCursor()` receives it. */
+function CursorField(ranks?: number): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      type: String,
+      description: 'The `nextCursor` of the previous page',
+    }),
+    ValidateIf((_object, value: unknown) => value !== undefined),
+    IsCursor(ranks),
+  );
+}
+
+function IsCursor(ranks?: number): PropertyDecorator {
   return ValidateBy({
     name: 'isCursor',
     validator: {
       validate: (value: unknown) =>
-        typeof value === 'string' && decodeCursor(value) !== undefined,
+        typeof value === 'string' && decodeCursor(value, ranks) !== undefined,
       defaultMessage: buildMessage(
         (prefix) => `${prefix}$property must be the nextCursor of a page`,
       ),
@@ -27,8 +40,7 @@ function IsCursor(): PropertyDecorator {
   });
 }
 
-/** The query of every listing. */
-export class PageQueryDto {
+class LimitQueryDto {
   @ApiPropertyOptional({
     type: 'integer',
     minimum: 1,
@@ -43,12 +55,11 @@ export class PageQueryDto {
   @Min(1)
   @Max(MAX_PAGE_LIMIT)
   limit: number = DEFAULT_PAGE_LIMIT;
+}
 
-  @ApiPropertyOptional({
-    description: 'The `nextCursor` of the previous page',
-  })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsCursor()
+/** The query of every listing, except the ones that sort by a rank. */
+export class PageQueryDto extends LimitQueryDto {
+  @CursorField()
   cursor?: string;
 
   toPageRequest(): PageRequest {
@@ -57,4 +68,27 @@ export class PageQueryDto {
       after: this.cursor === undefined ? undefined : decodeCursor(this.cursor),
     };
   }
+}
+
+/**
+ * The query of a listing that uses `rankColumn`, whose values go from 1 to
+ * `ranks`: `class ListTasksQueryDto extends RankedPageQueryDto(4) {}`. It does
+ * not accept the cursors of the other listings, nor they accept its own.
+ */
+export function RankedPageQueryDto(ranks: number): Type<PageQueryDto> {
+  class RankedPageQuery extends LimitQueryDto implements PageQueryDto {
+    @CursorField(ranks)
+    cursor?: string;
+
+    toPageRequest(): PageRequest {
+      return {
+        limit: this.limit,
+        after:
+          this.cursor === undefined
+            ? undefined
+            : decodeCursor(this.cursor, ranks),
+      };
+    }
+  }
+  return RankedPageQuery;
 }

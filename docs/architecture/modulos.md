@@ -17,6 +17,7 @@ flowchart TD
     offboarding --> organizations
     offboarding --> identity
     tasks --> projects
+    tasks --> organizations
     projects --> teams
     projects --> organizations
     teams --> organizations
@@ -37,7 +38,7 @@ flowchart TD
 | `teams` | `teams`, `team_memberships` | Crear, editar, archivar y restaurar; agregar y quitar integrantes |
 | `projects` | `projects`, `project_memberships`, `project_teams` | Crear, editar, archivar y restaurar; cambiar visibilidad; gestionar participantes y equipos; consultar la actividad del proyecto |
 | `tasks` | `tasks`, `task_assignments`, `task_comments` | Crear, editar, borrar, cambiar estado, asignar; comentar; vista Kanban |
-| `activity` | `activity_logs` | Registrar un hecho; consultar por organización |
+| `activity` | `activity_logs` | Registrar un hecho; consultar por organización y por proyecto |
 | `offboarding` | Ninguna | Dar de baja a un miembro; salir de la organización; eliminar mi cuenta |
 | `dashboard` | Ninguna | Resumen de proyectos, tareas pendientes, vencidas y completadas |
 

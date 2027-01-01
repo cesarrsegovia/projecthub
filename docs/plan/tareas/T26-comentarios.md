@@ -8,6 +8,12 @@ Leé antes `docs/plan/reglas-comunes.md`, `docs/domain/permisos.md`, `docs/archi
 
 En `src/modules/tasks/**`, solo archivos nuevos de comentarios y los cambios puntuales que necesita el módulo; `test/task-comments.int-spec.ts` y `test/support/task-comments.ts`. Con ediciones puntuales, para agregar tus filas: las tablas de rutas de `test/support/`. T25 trabaja a la vez en el resto de `tasks`.
 
+## Ya construido
+
+- `TaskAccessService.lock()` con `comment.*` bloquea organización, proyecto y tarea (todos compartidos), y responde los errores de cada uno. Se llama una sola vez y primero; después se bloquea el comentario. `find()` da el mismo `404` para leer.
+- Si el comentario es ajeno, `ProjectAccessService.assertAllowed(project, 'comment.delete_any')` decide si se puede borrar.
+- `PeopleService.find()` da los nombres por ID, con una sola consulta, también de quienes se fueron. T25 puede estar ampliando ese archivo: usalo sin tocarlo.
+
 ## Rutas
 
 Todas bajo `/organizations/:organizationId/projects/:projectId/tasks/:taskId/comments`.

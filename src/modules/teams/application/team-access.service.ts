@@ -11,7 +11,7 @@ import {
   teamArchivedException,
   teamNotFoundException,
 } from './team.exceptions.js';
-import type { TeamView } from './teams.types.js';
+import type { TeamLockMode, TeamView } from './teams.types.js';
 
 /** Finds a team, to read it or to change it. */
 @Injectable()
@@ -61,14 +61,32 @@ export class TeamAccessService {
       mode: organizationLock,
       roles: MANAGE_TEAMS_ROLES,
     });
-    if (isUUID(teamId, 'loose')) {
-      await this.teams.lock(manager, organizationId, teamId);
-    }
-    // In another statement, which sees what was saved while waiting.
-    const team = await this.find(organizationId, teamId, manager);
+    const team = await this.lockRow(
+      manager,
+      organizationId,
+      teamId,
+      'exclusive',
+    );
     if (team.archivedAt !== null && !allowArchived) {
       throw teamArchivedException();
     }
     return team;
+  }
+
+  /**
+   * Locks only the team, and returns it also if it is archived. The caller must
+   * have locked the outer levels (ADR-0006) and checked the access.
+   */
+  async lockRow(
+    manager: EntityManager,
+    organizationId: string,
+    teamId: string,
+    mode: TeamLockMode,
+  ): Promise<TeamView> {
+    if (isUUID(teamId, 'loose')) {
+      await this.teams.lock(manager, organizationId, teamId, mode);
+    }
+    // In another statement, which sees what was saved while waiting.
+    return this.find(organizationId, teamId, manager);
   }
 }

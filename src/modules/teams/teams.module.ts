@@ -12,6 +12,7 @@ import { PutTeamMemberUseCase } from './application/members/put-team-member.use-
 import { RemoveTeamMemberUseCase } from './application/members/remove-team-member.use-case.js';
 import { RestoreTeamUseCase } from './application/restore-team.use-case.js';
 import { TeamAccessService } from './application/team-access.service.js';
+import { TeamDirectoryService } from './application/team-directory.service.js';
 import { UpdateTeamUseCase } from './application/update-team.use-case.js';
 import { TeamMembersController } from './http/team-members.controller.js';
 import { TeamsController } from './http/teams.controller.js';
@@ -38,9 +39,11 @@ import { TeamsRepository } from './persistence/teams.repository.js';
     RemoveTeamMemberUseCase,
     RestoreTeamUseCase,
     TeamAccessService,
+    TeamDirectoryService,
     TeamMembershipsRepository,
     TeamsRepository,
     UpdateTeamUseCase,
   ],
+  exports: [TeamDirectoryService],
 })
 export class TeamsModule {}

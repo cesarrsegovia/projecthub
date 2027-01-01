@@ -9,9 +9,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE';
-export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+import type { TaskPriority, TaskStatus } from '../domain/task-attributes.js';
 
 @Entity('tasks')
 @Unique('uq_tasks_org_id', ['organizationId', 'id'])

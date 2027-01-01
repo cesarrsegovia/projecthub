@@ -8,6 +8,7 @@ import {
 } from '../../../common/pagination/index.js';
 import type {
   EditableProject,
+  ListedProject,
   ProjectRecord,
   ProjectWithRole,
 } from '../application/projects.types.js';
@@ -33,11 +34,23 @@ const FROM_PROJECTS_WITH_ROLE = `
          AND m."project_id" = p."id"
          AND m."user_id" = $2`;
 
+/** The teams are `$4`. */
+const READS_THROUGH_TEAM = `EXISTS (
+           SELECT 1 FROM "project_teams" pt
+           WHERE pt."organization_id" = p."organization_id"
+             AND pt."project_id" = p."id"
+             AND pt."team_id" = ANY($4::uuid[])
+         )`;
+
 export interface VisibleProjectsQuery {
   readonly organizationId: string;
   readonly userId: string;
-  /** Without it, the public ones and the ones where the user participates. */
+  /**
+   * Without it, the public ones, the ones where the user participates and the
+   * ones associated with any of `teamIds`.
+   */
   readonly seesEveryProject: boolean;
+  readonly teamIds: readonly string[];
   readonly archived: boolean;
   readonly page: PageRequest;
 }
@@ -98,26 +111,33 @@ export class ProjectsRepository {
     organizationId,
     userId,
     seesEveryProject,
+    teamIds,
     archived,
     page,
-  }: VisibleProjectsQuery): Promise<Page<ProjectWithRole>> {
+  }: VisibleProjectsQuery): Promise<Page<ListedProject>> {
     const pagination = paginate({
       dateColumn: 'p."created_at"',
       idColumn: 'p."id"',
       direction: 'ASC',
       page,
-      parameters: [organizationId, userId, seesEveryProject],
+      parameters: [organizationId, userId, seesEveryProject, teamIds],
     });
     const rows = await this.dataSource.query<
-      Array<ProjectWithRole & PositionedRow>
+      Array<ListedProject & PositionedRow>
     >(
       `SELECT ${PROJECT_COLUMNS},
          m."role" AS "projectRole",
+         ${READS_THROUGH_TEAM} AS "readsThroughTeam",
          ${pagination.positionColumns}
        ${FROM_PROJECTS_WITH_ROLE}
        WHERE p."organization_id" = $1
          AND p."archived_at" ${archived ? 'IS NOT NULL' : 'IS NULL'}
-         AND ($3::boolean OR p."visibility" = 'PUBLIC' OR m."role" IS NOT NULL)
+         AND (
+           $3::boolean
+           OR p."visibility" = 'PUBLIC'
+           OR m."role" IS NOT NULL
+           OR ${READS_THROUGH_TEAM}
+         )
          AND ${pagination.conditionOrderAndLimit}`,
       pagination.parameters,
     );

@@ -131,11 +131,11 @@ flowchart LR
 | [T20](tareas/T20-base-trabajo.md) | Gemini Carbon; [correcciones](tareas/T20-correcciones.md), Sonnet 5.6, y [segunda ronda](tareas/T20-correcciones-2.md), Opus 5.6 | Neon y Sonnet 5.6 | No |
 | [T21](tareas/T21-equipos.md) | Sonnet 5.6; la empezó Gemini Neon, que se quedó sin cuota; [correcciones](tareas/T21-correcciones.md), Sonnet 5.6 | Sonnet 5.6 y Opus 5.6 | Con T22 |
 | [T22](tareas/T22-proyectos.md) | Opus 5.6 (Gemini sin cuota), también las [correcciones](tareas/T22-correcciones.md) | Sonnet 5.6 y Opus 5.6 | Con T21 |
-| [T23](tareas/T23-participantes.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T24 |
-| [T24](tareas/T24-tareas.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T23 |
+| [T23](tareas/T23-participantes.md) | Opus 5.6, también las [correcciones](tareas/T23-correcciones.md) | Sonnet 5.6 y Opus 5.6 | Con T24 |
+| [T24](tareas/T24-tareas.md) | Opus 5.6, también las [correcciones](tareas/T24-correcciones.md) | Sonnet 5.6 y Opus 5.6 | Con T23 |
 | [T25](tareas/T25-asignaciones.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T26 |
 | [T26](tareas/T26-comentarios.md) | Sonnet 5.6 | Sonnet 5.6 y Opus 5.6 | Con T25 |
-| T27 | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
+| [T27](tareas/T27-cierre-fase-3.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
 
 Decisiones de la fase:
 

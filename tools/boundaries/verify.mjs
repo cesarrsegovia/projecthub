@@ -63,7 +63,7 @@ const EXPECTED_MAP = {
   organizations: ['identity', 'activity'],
   teams: ['organizations', 'activity'],
   projects: ['teams', 'organizations', 'activity'],
-  tasks: ['projects', 'activity'],
+  tasks: ['projects', 'organizations', 'activity'],
   offboarding: [
     'tasks',
     'projects',

@@ -7,6 +7,7 @@ import type {
 } from '../../../common/access/index.js';
 import type { Page, PageRequest } from '../../../common/pagination/index.js';
 import { OrganizationAccessService } from '../../organizations/index.js';
+import { TeamDirectoryService } from '../../teams/index.js';
 import {
   allowsProjectAction,
   controlsEveryProject,
@@ -16,13 +17,18 @@ import {
   type ProjectAction,
   type ProjectWriteAction,
 } from '../domain/project-access.js';
+import { ProjectTeamsRepository } from '../persistence/project-teams.repository.js';
 import { ProjectsRepository } from '../persistence/projects.repository.js';
 import {
   insufficientProjectRoleException,
   projectArchivedException,
   projectNotFoundException,
 } from './project.exceptions.js';
-import type { AccessibleProject, ProjectWithRole } from './projects.types.js';
+import type {
+  AccessibleProject,
+  ListedProject,
+  ProjectWithRole,
+} from './projects.types.js';
 
 export interface ProjectCheckRequest {
   /** As the organization guard resolved it. */
@@ -51,15 +57,22 @@ export interface ProjectListRequest {
   readonly page: PageRequest;
 }
 
+interface DecisionRequest {
+  readonly organizationId: string;
+  /** In the organization. */
+  readonly role: OrganizationRole;
+  readonly userId: string;
+  readonly action: ProjectAction;
+}
+
 function toAccessibleProject(
   organizationRole: OrganizationRole,
-  { projectRole, ...project }: ProjectWithRole,
+  { projectRole, readsThroughTeam, ...project }: ListedProject,
 ): AccessibleProject | undefined {
   const access = resolveProjectAccess({
     organizationRole,
     projectRole,
-    // `teams` will answer it (T23).
-    readsThroughTeam: false,
+    readsThroughTeam,
     visibility: project.visibility,
   });
   return access === undefined ? undefined : { ...project, access };
@@ -79,7 +92,9 @@ function toAccessibleProject(
 export class ProjectAccessService {
   constructor(
     private readonly projects: ProjectsRepository,
+    private readonly projectTeams: ProjectTeamsRepository,
     private readonly organizations: OrganizationAccessService,
+    private readonly teams: TeamDirectoryService,
   ) {}
 
   /** To read, and for the guard. It locks nothing: to write, use `lock()`. */
@@ -92,14 +107,15 @@ export class ProjectAccessService {
     const project = isUUID(projectId, 'loose')
       ? await this.projects.findForUser(organizationId, projectId, userId)
       : undefined;
-    return this.decide(role, project, action);
+    return this.decide({ organizationId, role, userId, action }, project);
   }
 
   /**
    * The first thing a transaction that writes in a project does. It locks the
    * organization, always shared, and then the project (ADR-0006), so the caller
    * must not have locked anything else, nor the organization itself. What it
-   * returns cannot change until the transaction ends.
+   * returns cannot change until the transaction ends: teams are not locked, but
+   * they only give reading (RN-12), which does not pass this check.
    *
    * The action decides the mode: exclusive if it changes the project, its
    * participants or its teams; shared if it writes tasks, assignments or
@@ -133,7 +149,11 @@ export class ProjectAccessService {
       userId,
       manager,
     );
-    return this.decide(role, project, action);
+    return this.decide(
+      { organizationId, role, userId, action },
+      project,
+      manager,
+    );
   }
 
   /**
@@ -157,10 +177,14 @@ export class ProjectAccessService {
     archived,
     page,
   }: ProjectListRequest): Promise<Page<AccessibleProject>> {
+    const seesEveryProject = controlsEveryProject(role);
     const { items, nextCursor } = await this.projects.listVisible({
       organizationId,
       userId,
-      seesEveryProject: controlsEveryProject(role),
+      seesEveryProject,
+      teamIds: seesEveryProject
+        ? []
+        : await this.teams.findActiveTeamIds(organizationId, userId),
       archived,
       page,
     });
@@ -177,17 +201,48 @@ export class ProjectAccessService {
     };
   }
 
-  private decide(
-    role: OrganizationRole,
+  private async decide(
+    request: DecisionRequest,
     found: ProjectWithRole | undefined,
-    action: ProjectAction,
-  ): AccessibleProject {
+    manager?: EntityManager,
+  ): Promise<AccessibleProject> {
     const project =
-      found === undefined ? undefined : toAccessibleProject(role, found);
+      found === undefined
+        ? undefined
+        : await this.resolve(request, found, manager);
     if (project === undefined) {
       throw projectNotFoundException();
     }
-    this.assertAllowed(project, action);
+    this.assertAllowed(project, request.action);
     return project;
+  }
+
+  /** Asks for the teams only if nothing else lets the person see it. */
+  private async resolve(
+    { organizationId, role, userId }: DecisionRequest,
+    found: ProjectWithRole,
+    manager: EntityManager | undefined,
+  ): Promise<AccessibleProject | undefined> {
+    const project = toAccessibleProject(role, {
+      ...found,
+      readsThroughTeam: false,
+    });
+    if (project !== undefined) {
+      return project;
+    }
+    const teamIds = await this.teams.findActiveTeamIds(
+      organizationId,
+      userId,
+      manager,
+    );
+    const readsThroughTeam =
+      teamIds.length > 0 &&
+      (await this.projectTeams.hasAny(
+        organizationId,
+        found.id,
+        teamIds,
+        manager,
+      ));
+    return toAccessibleProject(role, { ...found, readsThroughTeam });
   }
 }

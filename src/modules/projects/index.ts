@@ -1,3 +1,8 @@
+export {
+  ParticipantWithdrawalRegistry,
+  type ParticipantWithdrawal,
+  type ParticipantWithdrawalHandler,
+} from './application/members/participant-withdrawal.registry.js';
 export { ProjectAccessService } from './application/project-access.service.js';
 export type {
   ProjectCheckRequest,

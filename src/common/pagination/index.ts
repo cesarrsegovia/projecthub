@@ -1,4 +1,4 @@
-export { PageQueryDto } from './page-query.dto.js';
+export { PageQueryDto, RankedPageQueryDto } from './page-query.dto.js';
 export { PageResponseDto } from './page.response-dto.js';
 export {
   paginate,

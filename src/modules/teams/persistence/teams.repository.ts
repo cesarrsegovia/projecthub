@@ -6,7 +6,12 @@ import {
   type PageRequest,
   type PositionedRow,
 } from '../../../common/pagination/index.js';
-import type { TeamChanges, TeamView } from '../application/teams.types.js';
+import type {
+  TeamChanges,
+  TeamLockMode,
+  TeamSummary,
+  TeamView,
+} from '../application/teams.types.js';
 
 const UNIQUE_VIOLATION_CODE = '23505';
 const ACTIVE_TEAM_NAME_INDEX = 'uq_teams_org_name_active';
@@ -87,6 +92,20 @@ export class TeamsRepository {
     return team;
   }
 
+  /** Of `teamIds`, also the archived ones, in no particular order. */
+  async findSummaries(
+    organizationId: string,
+    teamIds: readonly string[],
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<TeamSummary[]> {
+    return executor.query<TeamSummary[]>(
+      `SELECT t."id", t."name", t."archived_at" AS "archivedAt"
+       FROM "teams" t
+       WHERE t."organization_id" = $1 AND t."id" = ANY($2::uuid[])`,
+      [organizationId, teamIds],
+    );
+  }
+
   /**
    * From the oldest to the newest. Without archived teams unless `archived` is
    * true, in which case only archived teams are returned.
@@ -119,7 +138,7 @@ export class TeamsRepository {
   }
 
   /**
-   * Locks the team exclusively (`FOR UPDATE`), if it exists in the
+   * Locks the team, `FOR UPDATE` or `FOR SHARE`, if it exists in the
    * organization. The caller must have locked the organization first, and read
    * the team again afterwards, in another statement (ADR-0006).
    */
@@ -127,11 +146,12 @@ export class TeamsRepository {
     manager: EntityManager,
     organizationId: string,
     teamId: string,
+    mode: TeamLockMode,
   ): Promise<void> {
     await manager.query(
       `SELECT 1 FROM "teams"
        WHERE "organization_id" = $1 AND "id" = $2
-       FOR UPDATE`,
+       ${mode === 'exclusive' ? 'FOR UPDATE' : 'FOR SHARE'}`,
       [organizationId, teamId],
     );
   }

@@ -34,7 +34,7 @@ Todas bajo `/organizations/:organizationId/projects/:projectId`.
 5. Errores propios, después de los de acceso: `404 MEMBER_NOT_FOUND` al agregar a quien no es miembro activo de la organización; `404 PROJECT_MEMBER_NOT_FOUND` al quitar a quien no participa; `404 TEAM_NOT_FOUND`; `409 TEAM_ARCHIVED` al asociar un equipo archivado; `404 PROJECT_TEAM_NOT_FOUND` al desasociar uno que no lo está.
 6. Bloqueos según el ADR-0006: organización compartida, proyecto exclusivo y, al asociar, equipo compartido.
 7. **Punto de extensión (RN-14).** `projects` publica un registro donde otro módulo anota, al arrancar, qué hacer cuando una persona deja de poder tener tareas. Se llama dentro de la transacción, con el `manager`, la organización, el proyecto, la persona y quién actúa, **antes** de borrar la fila o de pasar a Viewer a un Lead o Contributor. Si falla, se revierte todo. `projects` no menciona tareas: lo usa T25.
-8. Se registran `project.member_added`, `project.member_role_changed` (con `from` y `to`), `project.member_removed`, `project.team_added` y `project.team_removed`, con el proyecto como recurso, `projectId` y el `userId` o `teamId` en `metadata`. Lo que no cambia nada no registra nada.
+8. Se registran `project.member_added` (con `role`), `project.member_role_changed` (con `from` y `to`), `project.member_removed`, `project.team_added` y `project.team_removed`, con el proyecto como recurso, `projectId` y el `userId` o `teamId` en `metadata`. Lo que no cambia nada no registra nada.
 9. La consulta de actividad la hace `activity`, que recibe la organización y el proyecto; `projects` decide el acceso.
 
 ## Tests

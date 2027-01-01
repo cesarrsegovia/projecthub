@@ -14,11 +14,18 @@ export interface Page<T> {
 
 /** What `positionColumns` adds to each row. */
 export interface PositionedRow {
+  /** Only with `rankColumn`. */
+  readonly positionRank?: number;
   readonly positionAt: string;
   readonly positionId: string;
 }
 
 export interface PaginationOptions {
+  /**
+   * Sorts before the date, and in the same direction. An integer from 1, never
+   * null. The listing receives its page from `RankedPageQueryDto()`.
+   */
+  readonly rankColumn?: string;
   /** As the query names them: `o."created_at"`. Never a value of the request. */
   readonly dateColumn: string;
   readonly idColumn: string;
@@ -57,6 +64,7 @@ export interface Pagination {
  *     return pagination.toPage(rows);
  */
 export function paginate({
+  rankColumn,
   dateColumn,
   idColumn,
   direction,
@@ -66,19 +74,28 @@ export function paginate({
   const parameters = [...ownParameters];
   const addParameter = (value: unknown) => `$${parameters.push(value)}`;
 
+  if (
+    after !== undefined &&
+    (after.rank === undefined) === (rankColumn !== undefined)
+  ) {
+    throw new Error('The cursor is not of this listing');
+  }
+
   const comparison = direction === 'ASC' ? '>' : '<';
   const condition =
     after === undefined
       ? 'TRUE'
-      : `(${dateColumn}, ${idColumn}) ${comparison} (${addParameter(after.at)}::timestamptz, ${addParameter(after.id)}::uuid)`;
+      : rankColumn === undefined
+        ? `(${dateColumn}, ${idColumn}) ${comparison} (${addParameter(after.at)}::timestamptz, ${addParameter(after.id)}::uuid)`
+        : `(${rankColumn}, ${dateColumn}, ${idColumn}) ${comparison} (${addParameter(after.rank)}::integer, ${addParameter(after.at)}::timestamptz, ${addParameter(after.id)}::uuid)`;
   // One more row than the page tells whether there is another page.
   const rowLimit = addParameter(limit + 1);
 
   return {
     // As a text, because a JavaScript `Date` loses the microseconds.
-    positionColumns: `to_char(${dateColumn} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "positionAt", ${idColumn} AS "positionId"`,
+    positionColumns: `${rankColumn === undefined ? '' : `${rankColumn} AS "positionRank", `}to_char(${dateColumn} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "positionAt", ${idColumn} AS "positionId"`,
     conditionOrderAndLimit: `${condition}
-       ORDER BY ${dateColumn} ${direction}, ${idColumn} ${direction}
+       ORDER BY ${rankColumn === undefined ? '' : `${rankColumn} ${direction}, `}${dateColumn} ${direction}, ${idColumn} ${direction}
        LIMIT ${rowLimit}`,
     parameters,
     toPage: (rows) => createPage(rows, limit),
@@ -93,11 +110,20 @@ function createPage<Row extends PositionedRow>(
   const last = pageRows.at(-1);
   return {
     items: pageRows.map(
-      ({ positionAt: _positionAt, positionId: _positionId, ...item }) => item,
+      ({
+        positionRank: _positionRank,
+        positionAt: _positionAt,
+        positionId: _positionId,
+        ...item
+      }) => item,
     ),
     nextCursor:
       rows.length > limit && last !== undefined
-        ? encodeCursor({ at: last.positionAt, id: last.positionId })
+        ? encodeCursor({
+            rank: last.positionRank,
+            at: last.positionAt,
+            id: last.positionId,
+          })
         : null,
   };
 }

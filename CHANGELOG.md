@@ -326,6 +326,26 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 - `project.updated` guarda en la actividad la lista de los campos cambiados, no su contenido. Para eso `metadata` admite también listas de textos.
 - Limitación conocida: la lectura de un proyecto privado por equipo (RN-12) está prevista en la política, pero no se consulta hasta T23.
 
+#### T24 — Tareas y Kanban
+
+2027-01-01 · Opus 5.6
+
+- Se pueden crear, listar, ver, editar y borrar tareas según la matriz de permisos, y ver el tablero con sus cuatro columnas. Una tarea inexistente, borrada o de otro proyecto responde siempre el mismo `404`, después de los errores de acceso al proyecto.
+- El listado y el tablero van de la más a la menos urgente y después de la más antigua a la más nueva. La paginación admite ese orden con un cursor propio, que no se mezcla con el de los otros listados. El tablero sale de una sola consulta de tareas, y el cursor de cada columna continúa en el listado.
+- Dos personas escriben a la vez en tareas distintas sin esperarse, y en la misma quedan los cambios de las dos. Un solo servicio bloquea la organización, el proyecto y la tarea, y vuelve a comprobar todo; también sirve para asignaciones y comentarios.
+- `tasks` pasa a depender de `organizations` para mostrar el nombre de quien creó cada tarea, también si dejó la organización, con una consulta por respuesta.
+- Ningún índice cubre el orden por prioridad: el listado y el tablero ordenan las tareas del proyecto en cada pedido. Se midió con 120.000 tareas en la base y todo en memoria (mediana / p95). En un proyecto de 5.000, el listado tarda 5,7 / 8,3 ms y el tablero 7,0 / 10,7 ms; en uno de 20.000, 17,5 / 22,2 ms y 25,4 / 44,2 ms. Se decidió no agregar un índice, porque al tablero casi no lo mejora: igual cuenta cada columna entera.
+
+#### T23 — Participantes, equipos asociados y actividad del proyecto
+
+2027-01-01 · Opus 5.6
+
+- Se pueden listar, agregar, cambiar de rol y quitar participantes, asociar y quitar equipos, y ver la actividad de un proyecto. Un Lead gestiona Contributors y Viewers; nombrar, cambiar o quitar a un Lead, incluido uno mismo, queda para Owner y Admin. La actividad guarda con qué rol entró cada persona y los cambios posteriores; lo que no cambia nada no registra nada.
+- Los integrantes de un equipo asociado y no archivado ven un proyecto privado, sin poder escribir (RN-12). Archivar el equipo, quitar a la persona o desasociarlo corta la lectura en el pedido siguiente, y el listado coincide con lo que se puede abrir. Los equipos se consultan solo cuando pueden cambiar el resultado.
+- `teams` publica un servicio de solo lectura con los equipos de una persona, los nombres y el bloqueo compartido: `projects` no consulta sus tablas. Un equipo que se archiva mientras se asocia no queda asociado después de archivado.
+- `projects` publica un registro donde otro módulo anota qué hacer antes de que un participante salga o pase a Viewer, dentro de la misma transacción (RN-14). Si falla, se revierte todo.
+- Limitación conocida: nadie usa todavía ese registro. Hasta T25, la clave foránea impide quitar a quien tenga tareas asignadas.
+
 <!-- insertar: Fase 3 -->
 
 <!-- nuevas fases -->

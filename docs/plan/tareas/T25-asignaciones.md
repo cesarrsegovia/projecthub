@@ -8,6 +8,12 @@ Leé antes `docs/plan/reglas-comunes.md`, `docs/domain/permisos.md`, `docs/domai
 
 `src/modules/tasks/**`, `src/modules/projects/**` (solo el servicio del punto 1), `test/task-assignments.int-spec.ts` y `test/support/tasks.ts`. Con ediciones puntuales, para agregar tus filas: las tablas de rutas de `test/support/`. T26 trabaja a la vez en `tasks`, solo en archivos de comentarios: el módulo se edita con cambios puntuales.
 
+## Ya construido
+
+- `TaskAccessService.lock()` con `task.assign` bloquea organización, proyecto y tarea (exclusiva), y responde los errores de cada uno. Se llama una sola vez y primero.
+- `PeopleService.find()` da los nombres por ID. Creadores y asignados van en una misma llamada: hay que ampliar los dos lugares que juntan IDs, `people.service.ts` y `get-board.use-case.ts`.
+- `ParticipantWithdrawalRegistry`, de `projects`, es el punto de extensión. Llama al registrado con la organización ya bloqueada (compartida) y el proyecto en exclusiva: no se vuelven a bloquear. También lo llama al quitar a un Viewer, que no tendrá nada para borrar.
+
 ## Requisitos
 
 1. `projects` exporta la consulta "qué personas de esta lista pueden tener tareas en este proyecto": participantes Lead o Contributor que son miembros activos de la organización. Acepta un `manager`. `tasks` no consulta tablas ajenas.

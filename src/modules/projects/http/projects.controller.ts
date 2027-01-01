@@ -42,6 +42,10 @@ import { ListProjectsUseCase } from '../application/list-projects.use-case.js';
 import type { AccessibleProject } from '../application/projects.types.js';
 import { RestoreProjectUseCase } from '../application/restore-project.use-case.js';
 import { UpdateProjectUseCase } from '../application/update-project.use-case.js';
+import {
+  INSUFFICIENT_PROJECT_ROLE,
+  PROJECT_NOT_FOUND,
+} from './api-descriptions.js';
 import { AuthorizeProject } from './authorize-project.decorator.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { ListProjectsQueryDto } from './dto/list-projects.query-dto.js';
@@ -55,10 +59,6 @@ import { PROJECT_ID_PARAM } from './project.guard.js';
 
 const ORGANIZATION_NOT_FOUND =
   'The organization does not exist, or the user is not an active member';
-const PROJECT_NOT_FOUND =
-  'The organization or the project does not exist, or the user cannot see it';
-const INSUFFICIENT_PROJECT_ROLE =
-  'Untrusted request origin, or insufficient role in the project';
 
 @ApiTags('projects')
 @ApiCookieAuth()

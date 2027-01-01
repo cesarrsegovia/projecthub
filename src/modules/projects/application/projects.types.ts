@@ -28,6 +28,12 @@ export interface ProjectWithRole extends ProjectRecord {
   readonly projectRole: ProjectRole | null;
 }
 
+/** In a listing, which also knows what the teams of the person give. */
+export interface ListedProject extends ProjectWithRole {
+  /** Whether one of their teams that is not archived is associated (RN-12). */
+  readonly readsThroughTeam: boolean;
+}
+
 /** A project as someone who can see it does. */
 export interface AccessibleProject extends ProjectRecord {
   /** The level of that person. */
@@ -42,4 +48,30 @@ export type ProjectChanges = {
 
 export interface NewProject extends ProjectChanges {
   readonly name: string;
+}
+
+export interface ProjectMembershipRecord {
+  readonly userId: string;
+  readonly role: ProjectRole;
+  readonly joinedAt: Date;
+}
+
+/** A participant. */
+export interface ProjectMember extends ProjectMembershipRecord {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly email: string;
+}
+
+export interface ProjectTeamRecord {
+  readonly teamId: string;
+  readonly assignedAt: Date;
+}
+
+/** A team associated with a project. */
+export interface ProjectTeam {
+  readonly id: string;
+  readonly name: string;
+  readonly archivedAt: Date | null;
+  readonly assignedAt: Date;
 }

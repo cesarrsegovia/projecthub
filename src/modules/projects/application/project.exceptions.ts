@@ -31,3 +31,24 @@ export function projectNotArchivedException(): ConflictException {
     message: 'Project is not archived',
   });
 }
+
+export function memberNotFoundException(): NotFoundException {
+  return new NotFoundException({
+    code: 'MEMBER_NOT_FOUND',
+    message: 'Member not found',
+  });
+}
+
+export function projectMemberNotFoundException(): NotFoundException {
+  return new NotFoundException({
+    code: 'PROJECT_MEMBER_NOT_FOUND',
+    message: 'Project member not found',
+  });
+}
+
+export function projectTeamNotFoundException(): NotFoundException {
+  return new NotFoundException({
+    code: 'PROJECT_TEAM_NOT_FOUND',
+    message: 'The team is not associated with the project',
+  });
+}

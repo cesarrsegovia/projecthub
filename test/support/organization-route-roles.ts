@@ -94,6 +94,56 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRoute>> =
       roles: ORGANIZATION_ROLES,
       insertIds: insertProjectId,
     },
+    'GET /organizations/:organizationId/projects/:projectId/members': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'PUT /organizations/:organizationId/projects/:projectId/members/:userId': {
+      roles: ORGANIZATION_ROLES,
+      body: { role: 'VIEWER' },
+      insertIds: insertProjectId,
+    },
+    'DELETE /organizations/:organizationId/projects/:projectId/members/:userId':
+      {
+        roles: ORGANIZATION_ROLES,
+        insertIds: insertProjectId,
+      },
+    'GET /organizations/:organizationId/projects/:projectId/teams': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'PUT /organizations/:organizationId/projects/:projectId/teams/:teamId': {
+      roles: ORGANIZATION_ROLES,
+      insertIds: insertProjectId,
+    },
+    'DELETE /organizations/:organizationId/projects/:projectId/teams/:teamId': {
+      roles: ORGANIZATION_ROLES,
+      insertIds: insertProjectId,
+    },
+    'GET /organizations/:organizationId/projects/:projectId/activity': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'POST /organizations/:organizationId/projects/:projectId/tasks': {
+      roles: ORGANIZATION_ROLES,
+      body: { title: 'Launch' },
+      insertIds: insertProjectId,
+    },
+    'GET /organizations/:organizationId/projects/:projectId/tasks': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'GET /organizations/:organizationId/projects/:projectId/tasks/board': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'GET /organizations/:organizationId/projects/:projectId/tasks/:taskId': {
+      roles: ORGANIZATION_ROLES,
+    },
+    'PATCH /organizations/:organizationId/projects/:projectId/tasks/:taskId': {
+      roles: ORGANIZATION_ROLES,
+      body: { title: 'Landing' },
+      insertIds: insertProjectId,
+    },
+    'DELETE /organizations/:organizationId/projects/:projectId/tasks/:taskId': {
+      roles: ORGANIZATION_ROLES,
+      insertIds: insertProjectId,
+    },
     'POST /organizations/:organizationId/archive': { roles: ['OWNER'] },
     'POST /organizations/:organizationId/restore': { roles: ['OWNER'] },
     'POST /organizations/:organizationId/teams': {

@@ -66,6 +66,7 @@ flowchart TD
     offboarding --> organizations
     offboarding --> identity
     tasks --> projects
+    tasks --> organizations
     projects --> teams
     projects --> organizations
     teams --> organizations

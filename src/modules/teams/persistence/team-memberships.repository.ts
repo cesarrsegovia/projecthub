@@ -117,6 +117,26 @@ export class TeamMembershipsRepository {
     return rows.map(({ userId }) => userId);
   }
 
+  /** The teams that the person is in, without the archived ones. */
+  async listActiveTeamIds(
+    organizationId: string,
+    userId: string,
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<string[]> {
+    const rows = await executor.query<Array<{ teamId: string }>>(
+      `SELECT tm."team_id" AS "teamId"
+       FROM "team_memberships" tm
+       JOIN "teams" t
+         ON t."organization_id" = tm."organization_id"
+         AND t."id" = tm."team_id"
+       WHERE tm."organization_id" = $1
+         AND tm."user_id" = $2
+         AND t."archived_at" IS NULL`,
+      [organizationId, userId],
+    );
+    return rows.map(({ teamId }) => teamId);
+  }
+
   /**
    * The memberships of `userIds` in the team, from the oldest to the newest.
    * The filter is part of the query, so that every page but the last one is
