@@ -1,15 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { toLockClause, type LockMode } from '../../../common/database/index.js';
 import {
   paginate,
   type Page,
   type PageRequest,
   type PositionedRow,
 } from '../../../common/pagination/index.js';
-import type {
-  MemberOrganization,
-  OrganizationLockMode,
-} from '../application/organizations.types.js';
+import type { MemberOrganization } from '../application/organizations.types.js';
 
 const MEMBER_ORGANIZATION_COLUMNS = `
          o."id",
@@ -110,13 +108,12 @@ export class OrganizationsRepository {
   async lock(
     manager: EntityManager,
     organizationId: string,
-    mode: OrganizationLockMode,
+    mode: LockMode,
   ): Promise<LockedOrganization | undefined> {
-    const lockClause = mode === 'exclusive' ? 'FOR UPDATE' : 'FOR SHARE';
     const [organization] = await manager.query<LockedOrganization[]>(
       `SELECT "archived_at" IS NOT NULL AS "isArchived"
        FROM "organizations" WHERE "id" = $1
-       ${lockClause}`,
+       ${toLockClause(mode)}`,
       [organizationId],
     );
     return organization;

@@ -3,7 +3,6 @@ import type { Page, PageRequest } from '../../../../common/pagination/index.js';
 import { OrganizationMembersService } from '../../../organizations/index.js';
 import { ProjectMembershipsRepository } from '../../persistence/project-memberships.repository.js';
 import type { ProjectMember } from '../projects.types.js';
-import { addProfiles } from './add-profiles.js';
 
 @Injectable()
 export class ListProjectMembersUseCase {
@@ -32,9 +31,6 @@ export class ListProjectMembersUseCase {
       active.map(({ userId }) => userId),
       page,
     );
-    const profiles = await this.members.findProfiles(
-      items.map(({ userId }) => userId),
-    );
-    return { items: addProfiles(items, profiles), nextCursor };
+    return { items: await this.members.addProfiles(items), nextCursor };
   }
 }

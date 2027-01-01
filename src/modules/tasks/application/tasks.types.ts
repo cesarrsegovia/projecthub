@@ -26,6 +26,8 @@ export interface TaskRecord extends EditableTask {
   /** Present only while it is `DONE`. */
   readonly completedAt: Date | null;
   readonly createdByUserId: string;
+  /** In the order in which they were assigned. */
+  readonly assigneeUserIds: readonly string[];
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -40,13 +42,26 @@ export interface Person {
   readonly lastName: string;
 }
 
-export type WithCreator<T extends { readonly createdByUserId: string }> = Omit<
-  T,
-  'createdByUserId'
-> & { readonly createdBy: Person };
+/** The ids of a task that its responses replace with names. */
+export type TaskPeopleIds = Pick<
+  TaskRecord,
+  'createdByUserId' | 'assigneeUserIds'
+>;
 
-export type TaskDetails = WithCreator<TaskRecord>;
-export type TaskSummary = WithCreator<TaskSummaryRecord>;
+export type WithPeople<T extends TaskPeopleIds> = Omit<
+  T,
+  keyof TaskPeopleIds
+> & {
+  readonly createdBy: Person;
+  readonly assignees: Person[];
+};
+
+export type TaskDetails = WithPeople<TaskRecord>;
+export type TaskSummary = WithPeople<TaskSummaryRecord>;
+
+export interface TaskAssignee extends Person {
+  readonly assignedAt: Date;
+}
 
 export interface BoardColumn<T = TaskSummary> {
   readonly status: TaskStatus;

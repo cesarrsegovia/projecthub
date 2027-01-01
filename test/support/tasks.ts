@@ -55,3 +55,24 @@ export async function insertTask(
   );
   return id;
 }
+
+/**
+ * Straight into the database, without activity. `userId` must participate in
+ * the project, and assigns the task to themselves.
+ */
+export async function insertAssignment(
+  app: INestApplication,
+  { organizationId, projectId }: TestProjectIds,
+  taskId: string,
+  userId: string,
+  /** A PostgreSQL date. */
+  assignedAt = 'now',
+): Promise<void> {
+  await app.get(DataSource).query(
+    `INSERT INTO "task_assignments"
+       ("organization_id", "project_id", "task_id", "user_id",
+        "assigned_by_user_id", "assigned_at")
+     VALUES ($1, $2, $3, $4, $4, $5)`,
+    [organizationId, projectId, taskId, userId, assignedAt],
+  );
+}

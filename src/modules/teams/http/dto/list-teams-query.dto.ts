@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, ValidateIf } from 'class-validator';
+import { IsIn } from 'class-validator';
 import { PageQueryDto } from '../../../../common/pagination/index.js';
+import { CanBeLeftOut } from '../../../../common/validation/index.js';
 
 const BOOLEAN_TEXTS = ['true', 'false'] as const;
 
@@ -10,7 +11,7 @@ export class ListTeamsQueryDto extends PageQueryDto {
     default: 'false',
     description: '`true` lists only the archived teams',
   })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @CanBeLeftOut()
   @IsIn(BOOLEAN_TEXTS)
   archived?: (typeof BOOLEAN_TEXTS)[number];
 }

@@ -32,13 +32,6 @@ export function projectNotArchivedException(): ConflictException {
   });
 }
 
-export function memberNotFoundException(): NotFoundException {
-  return new NotFoundException({
-    code: 'MEMBER_NOT_FOUND',
-    message: 'Member not found',
-  });
-}
-
 export function projectMemberNotFoundException(): NotFoundException {
   return new NotFoundException({
     code: 'PROJECT_MEMBER_NOT_FOUND',

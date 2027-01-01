@@ -1,3 +1,4 @@
+import type { WithProfile } from '../../organizations/index.js';
 import type { ProjectAccessLevel } from '../domain/project-access.js';
 import type {
   ProjectRole,
@@ -57,11 +58,7 @@ export interface ProjectMembershipRecord {
 }
 
 /** A participant. */
-export interface ProjectMember extends ProjectMembershipRecord {
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly email: string;
-}
+export type ProjectMember = WithProfile<ProjectMembershipRecord>;
 
 export interface ProjectTeamRecord {
   readonly teamId: string;

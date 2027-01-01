@@ -12,6 +12,7 @@ import {
   TaskAccessService,
   type TaskAction,
 } from '../src/modules/tasks/application/task-access.service.js';
+import { readProjectActivity } from './support/activity.js';
 import { describePath, readApiDocument } from './support/api-document.js';
 import { captureError } from './support/capture-error.js';
 import { expectError } from './support/expect-error.js';
@@ -26,12 +27,17 @@ import { listPages } from './support/pages.js';
 import {
   insertProject,
   insertProjectFor,
-  insertProjectMembership,
+  registerParticipant,
   type TestProjectIds,
 } from './support/projects.js';
 import { insertTask, type NewTestTask } from './support/tasks.js';
 import { useTestEnv } from './support/test-env.js';
-import { sendWhileHolding, waitForLock } from './support/wait-for-lock.js';
+import {
+  LOCK_PROJECTS,
+  LOCK_TASKS,
+  sendWhileHolding,
+  waitForLock,
+} from './support/wait-for-lock.js';
 
 interface TaskSummaryBody {
   id: string;
@@ -56,8 +62,6 @@ interface ColumnBody extends Page<TaskSummaryBody> {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
-const LOCK_TASKS = 'SELECT 1 FROM "tasks" FOR UPDATE';
-const LOCK_PROJECTS = 'SELECT 1 FROM "projects" FOR UPDATE';
 const STATUSES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'] as const;
 const PRIORITIES = ['URGENT', 'HIGH', 'MEDIUM', 'LOW'] as const;
 const LEVELS = ['FULL', 'LEAD', 'CONTRIBUTOR', 'VIEWER', 'READER'] as const;
@@ -150,16 +154,6 @@ describe('Tasks', () => {
     return (response.body as { columns: ColumnBody[] }).columns;
   }
 
-  function readActivity(): Promise<unknown[]> {
-    return dataSource.query(
-      `SELECT "organization_id" AS "organizationId",
-         "project_id" AS "projectId", "resource_id" AS "resourceId",
-         "resource_type" AS "resourceType", "actor_user_id" AS "actorUserId",
-         "action", "metadata"
-       FROM "activity_logs" ORDER BY "created_at"`,
-    );
-  }
-
   function activityOf(
     { organizationId, projectId }: TestProjectIds,
     taskId: string,
@@ -179,24 +173,6 @@ describe('Tasks', () => {
 
   function readRows(): Promise<unknown[]> {
     return dataSource.query('SELECT * FROM "tasks" ORDER BY "id"');
-  }
-
-  /** Another participant of the same project. */
-  async function addParticipant(
-    { organizationId, projectId }: TestProjectIds,
-    name: string,
-    role: 'LEAD' | 'CONTRIBUTOR' | 'VIEWER',
-  ): Promise<TestUser> {
-    const user = await registerUser(client, name);
-    await insertMembership(app, organizationId, user.id, 'MEMBER');
-    await insertProjectMembership(
-      app,
-      organizationId,
-      projectId,
-      user.id,
-      role,
-    );
-    return user;
   }
 
   describe('Access', () => {
@@ -283,12 +259,18 @@ describe('Tasks', () => {
       }
       expect(await readRows()).toEqual(before);
       expect((await list(ids)).items).toEqual([]);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
 
     it('answers the errors of the project before the ones of the task', async () => {
       const ids = await insertProjectFor(app, ana, 'FULL');
-      const viewer = await addParticipant(ids, 'viewer', 'VIEWER');
+      const viewer = await registerParticipant(
+        app,
+        client,
+        ids,
+        'viewer',
+        'VIEWER',
+      );
       const member = await registerUser(client, 'member');
       await insertMembership(app, ids.organizationId, member.id, 'MEMBER');
 
@@ -340,12 +322,13 @@ describe('Tasks', () => {
         dueDate: null,
         completedAt: null,
         createdBy: { userId: ana.id, firstName: 'Ana', lastName: 'García' },
+        assignees: [],
         createdAt: expect.stringMatching(ISO_DATE) as unknown,
         // Equal until it is changed.
         updatedAt: body.createdAt,
       });
       expect(await read(ids, body.id)).toEqual(body);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, body.id, 'task.created'),
       ]);
     });
@@ -422,7 +405,13 @@ describe('Tasks', () => {
 
     it('is limited to 300 per hour and user', async () => {
       const ids = await insertProjectFor(app, ana, 'LEAD');
-      const eva = await addParticipant(ids, 'eva', 'CONTRIBUTOR');
+      const eva = await registerParticipant(
+        app,
+        client,
+        ids,
+        'eva',
+        'CONTRIBUTOR',
+      );
       for (let batch = 0; batch < 30; batch += 1) {
         const responses = await Promise.all(
           Array.from({ length: 10 }, () => create(ids, { title: 'Launch' })),
@@ -471,7 +460,7 @@ describe('Tasks', () => {
         dueDate: null,
       });
       expect(await read(ids, other)).toEqual(otherBefore);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, taskId, 'task.updated', {
           fields: ['title', 'priority'],
         }),
@@ -486,7 +475,7 @@ describe('Tasks', () => {
       const taskId = await insertTask(app, ids, ana.id);
       await patch(ids, taskId, { status: 'IN_REVIEW' }).expect(200);
       await patch(ids, taskId, { status: 'DONE', title: 'B' }).expect(200);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, taskId, 'task.status_changed', {
           from: 'TODO',
           to: 'IN_REVIEW',
@@ -515,7 +504,7 @@ describe('Tasks', () => {
         expect(response.body).toEqual(before);
       }
       expect(await read(ids, taskId)).toEqual(before);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
 
     it.each(
@@ -566,7 +555,7 @@ describe('Tasks', () => {
         total: 1,
         items: [{ id: other }],
       });
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, taskId, 'task.deleted'),
       ]);
     });
@@ -593,14 +582,20 @@ describe('Tasks', () => {
         await call().expect(500);
       }
       expect(await readRows()).toEqual(before);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
   });
 
   describe('At once', () => {
     it('keeps the changes of two people to different fields', async () => {
       const ids = await insertProjectFor(app, ana, 'LEAD');
-      const eva = await addParticipant(ids, 'eva', 'CONTRIBUTOR');
+      const eva = await registerParticipant(
+        app,
+        client,
+        ids,
+        'eva',
+        'CONTRIBUTOR',
+      );
       const taskId = await insertTask(app, ids, ana.id);
       const responses = await sendWhileHolding(
         dataSource,
@@ -618,7 +613,7 @@ describe('Tasks', () => {
 
     it('lets two people write in different tasks of a project without waiting', async () => {
       const ids = await insertProjectFor(app, ana, 'LEAD');
-      const eva = await addParticipant(ids, 'eva', 'LEAD');
+      const eva = await registerParticipant(app, client, ids, 'eva', 'LEAD');
       const first = await insertTask(app, ids, ana.id);
       const second = await insertTask(app, ids, ana.id);
       const third = await insertTask(app, ids, ana.id);
@@ -641,7 +636,13 @@ describe('Tasks', () => {
 
     it('never leaves a deleted task changed', async () => {
       const ids = await insertProjectFor(app, ana, 'LEAD');
-      const eva = await addParticipant(ids, 'eva', 'CONTRIBUTOR');
+      const eva = await registerParticipant(
+        app,
+        client,
+        ids,
+        'eva',
+        'CONTRIBUTOR',
+      );
       const taskId = await insertTask(app, ids, ana.id);
 
       // The change waits behind the one who deletes.
@@ -659,7 +660,7 @@ describe('Tasks', () => {
           'SELECT "title", "updated_at" = "deleted_at" AS "last" FROM "tasks"',
         ),
       ).toEqual([{ title: 'Launch', last: true }]);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, taskId, 'task.deleted'),
       ]);
 
@@ -699,7 +700,7 @@ describe('Tasks', () => {
           expectError(response, status, code);
         }
         expect(await readRows()).toEqual(before);
-        expect(await readActivity()).toEqual([]);
+        expect(await readProjectActivity(dataSource)).toEqual([]);
       },
     );
   });
@@ -1046,6 +1047,7 @@ describe('Tasks', () => {
       [
         'get',
         [
+          'assigneeId',
           'cursor',
           'limit',
           'organizationId',
@@ -1068,6 +1070,7 @@ describe('Tasks', () => {
     const fieldsOf = (schema: string) =>
       Object.keys(document.components.schemas[schema]?.properties ?? {}).sort();
     const summary = [
+      'assignees',
       'completedAt',
       'createdAt',
       'createdBy',

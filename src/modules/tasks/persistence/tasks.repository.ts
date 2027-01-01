@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { toLockClause, type LockMode } from '../../../common/database/index.js';
 import {
   paginate,
   type Page,
@@ -18,9 +19,6 @@ import {
   type TaskStatus,
 } from '../domain/task-attributes.js';
 
-/** `'exclusive'`, to change it. `'shared'`, so that it does not change. */
-export type TaskLockMode = 'exclusive' | 'shared';
-
 const SUMMARY_COLUMNS = `
          t."id",
          t."project_id" AS "projectId",
@@ -30,6 +28,12 @@ const SUMMARY_COLUMNS = `
          t."due_date" AS "dueDate",
          t."completed_at" AS "completedAt",
          t."created_by_user_id" AS "createdByUserId",
+         ARRAY(
+           SELECT a."user_id" FROM "task_assignments" a
+           WHERE a."organization_id" = t."organization_id"
+             AND a."task_id" = t."id"
+           ORDER BY a."assigned_at", a."user_id"
+         ) AS "assigneeUserIds",
          t."created_at" AS "createdAt",
          t."updated_at" AS "updatedAt"`;
 
@@ -50,6 +54,7 @@ export interface TasksQuery {
   /** Without them, all. */
   readonly status?: TaskStatus | undefined;
   readonly priority?: TaskPriority | undefined;
+  readonly assigneeUserId?: string | undefined;
   readonly page: PageRequest;
 }
 
@@ -109,12 +114,19 @@ export class TasksRepository {
     projectId,
     status,
     priority,
+    assigneeUserId,
     page,
   }: TasksQuery): Promise<Page<TaskSummaryRecord>> {
     const pagination = paginate({
       ...TASK_ORDER,
       page,
-      parameters: [organizationId, projectId, status ?? null, priority ?? null],
+      parameters: [
+        organizationId,
+        projectId,
+        status ?? null,
+        priority ?? null,
+        assigneeUserId ?? null,
+      ],
     });
     const rows = await this.dataSource.query<
       Array<TaskSummaryRecord & PositionedRow>
@@ -126,6 +138,12 @@ export class TasksRepository {
          AND t."deleted_at" IS NULL
          AND ($3::text IS NULL OR t."status" = $3)
          AND ($4::text IS NULL OR t."priority" = $4)
+         -- An array: with EXISTS, it reads every task of the project.
+         AND ($5::uuid IS NULL OR t."id" = ANY(ARRAY(
+           SELECT a."task_id" FROM "task_assignments" a
+           WHERE a."organization_id" = $1 AND a."project_id" = $2
+             AND a."user_id" = $5
+         )))
          AND ${pagination.conditionOrderAndLimit}`,
       pagination.parameters,
     );
@@ -193,12 +211,12 @@ export class TasksRepository {
     organizationId: string,
     projectId: string,
     taskId: string,
-    mode: TaskLockMode,
+    mode: LockMode,
   ): Promise<void> {
     await manager.query(
       `SELECT 1 FROM "tasks"
        WHERE "organization_id" = $1 AND "project_id" = $2 AND "id" = $3
-       ${mode === 'exclusive' ? 'FOR UPDATE' : 'FOR SHARE'}`,
+       ${toLockClause(mode)}`,
       [organizationId, projectId, taskId],
     );
   }

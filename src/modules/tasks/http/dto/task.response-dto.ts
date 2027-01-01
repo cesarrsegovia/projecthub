@@ -1,9 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PageResponseDto } from '../../../../common/pagination/index.js';
+import { BOARD_COLUMN_LIMIT } from '../../application/get-board.use-case.js';
 import type {
   Board,
   BoardColumn,
   Person,
+  TaskAssignee,
   TaskDetails,
   TaskSummary,
 } from '../../application/tasks.types.js';
@@ -29,6 +31,14 @@ export class PersonResponseDto implements Person {
 
   @ApiProperty({ example: 'García' })
   lastName!: string;
+}
+
+export class TaskAssigneeResponseDto
+  extends PersonResponseDto
+  implements TaskAssignee
+{
+  @ApiProperty({ type: String, format: 'date-time' })
+  assignedAt!: Date;
 }
 
 /** A task in the listing and in the board. */
@@ -74,6 +84,12 @@ export class TaskSummaryResponseDto implements TaskSummary {
   })
   createdBy!: PersonResponseDto;
 
+  @ApiProperty({
+    type: [PersonResponseDto],
+    description: 'In the order in which they were assigned',
+  })
+  assignees!: PersonResponseDto[];
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
@@ -109,7 +125,7 @@ export class BoardColumnResponseDto implements BoardColumn {
 
   @ApiProperty({
     type: [TaskSummaryResponseDto],
-    description: 'The first 20',
+    description: `The first ${BOARD_COLUMN_LIMIT}`,
   })
   items!: TaskSummaryResponseDto[];
 

@@ -1,9 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { ProjectAccessLevel } from '../../src/modules/projects/index.js';
+import type { IdentityClient } from './identity-client.js';
 import {
   insertMembership,
   insertOrganization,
+  registerUser,
   type TestUser,
 } from './organizations.js';
 
@@ -123,4 +125,18 @@ export async function insertProjectFor(
     );
   }
   return { organizationId, projectId };
+}
+
+/** Registers someone else, a member of the organization, in the project. */
+export async function registerParticipant(
+  app: INestApplication,
+  client: IdentityClient,
+  { organizationId, projectId }: TestProjectIds,
+  name: string,
+  role: 'LEAD' | 'CONTRIBUTOR' | 'VIEWER',
+): Promise<TestUser> {
+  const user = await registerUser(client, name);
+  await insertMembership(app, organizationId, user.id, 'MEMBER');
+  await insertProjectMembership(app, organizationId, projectId, user.id, role);
+  return user;
 }

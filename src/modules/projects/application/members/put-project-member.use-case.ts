@@ -7,12 +7,10 @@ import { OrganizationMembersService } from '../../../organizations/index.js';
 import type { ProjectRole } from '../../domain/project-attributes.js';
 import { ProjectMembershipsRepository } from '../../persistence/project-memberships.repository.js';
 import { ProjectAccessService } from '../project-access.service.js';
-import { memberNotFoundException } from '../project.exceptions.js';
 import type {
   ProjectMember,
   ProjectMembershipRecord,
 } from '../projects.types.js';
-import { toProjectMember } from './add-profiles.js';
 import { ParticipantWithdrawalRegistry } from './participant-withdrawal.registry.js';
 
 export interface PutProjectMemberInput {
@@ -57,24 +55,17 @@ export class PutProjectMemberUseCase {
         this.access.assertAllowed(project, 'lead.manage');
       }
       // The lock of the organization keeps the membership until the end.
-      const [member] = await this.members.findActive(
+      const member = await this.members.getActive(
         organizationId,
-        [input.userId],
+        input.userId,
         manager,
       );
-      if (member === undefined) {
-        throw memberNotFoundException();
-      }
       const saved = await this.save(
         manager,
         { ...input, projectId: project.id, userId: member.userId },
         current,
       );
-      const [profile] = await this.members.findProfiles(
-        [member.userId],
-        manager,
-      );
-      return toProjectMember(saved, profile);
+      return this.members.addProfile(saved, manager);
     });
   }
 

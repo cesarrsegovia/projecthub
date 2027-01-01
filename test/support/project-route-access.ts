@@ -73,6 +73,32 @@ export const PROJECT_ROUTES: Readonly<Record<string, ProjectRoute>> = {
   'DELETE /organizations/:organizationId/projects/:projectId/tasks/:taskId': {
     levels: ['FULL', 'LEAD'],
   },
+  'PUT /organizations/:organizationId/projects/:projectId/tasks/:taskId/assignees/:userId':
+    {
+      levels: ['FULL', 'LEAD', 'CONTRIBUTOR'],
+    },
+  'DELETE /organizations/:organizationId/projects/:projectId/tasks/:taskId/assignees/:userId':
+    {
+      levels: ['FULL', 'LEAD', 'CONTRIBUTOR'],
+    },
+  'GET /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments':
+    {
+      levels: EVERYONE,
+    },
+  'POST /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments':
+    {
+      levels: ['FULL', 'LEAD', 'CONTRIBUTOR'],
+      body: { content: 'Looks good' },
+    },
+  'PATCH /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments/:commentId':
+    {
+      levels: ['FULL', 'LEAD', 'CONTRIBUTOR'],
+      body: { content: 'Looks great' },
+    },
+  'DELETE /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments/:commentId':
+    {
+      levels: ['FULL', 'LEAD', 'CONTRIBUTOR'],
+    },
 };
 
 /** The only ones that write while the project is archived. */

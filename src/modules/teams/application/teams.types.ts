@@ -1,12 +1,11 @@
+import type { WithProfile } from '../../organizations/index.js';
+
 /** What the other modules show of a team. */
 export interface TeamSummary {
   readonly id: string;
   readonly name: string;
   readonly archivedAt: Date | null;
 }
-
-/** `'exclusive'`, to change the team; `'shared'`, so that it does not change. */
-export type TeamLockMode = 'exclusive' | 'shared';
 
 export interface TeamView extends TeamSummary {
   readonly description: string | null;
@@ -20,11 +19,7 @@ export interface TeamMembershipRecord {
   readonly joinedAt: Date;
 }
 
-export interface TeamMember extends TeamMembershipRecord {
-  readonly firstName: string;
-  readonly lastName: string;
-  readonly email: string;
-}
+export type TeamMember = WithProfile<TeamMembershipRecord>;
 
 export interface TeamChanges {
   readonly name?: string | undefined;

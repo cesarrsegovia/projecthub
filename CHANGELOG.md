@@ -344,7 +344,36 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 - Los integrantes de un equipo asociado y no archivado ven un proyecto privado, sin poder escribir (RN-12). Archivar el equipo, quitar a la persona o desasociarlo corta la lectura en el pedido siguiente, y el listado coincide con lo que se puede abrir. Los equipos se consultan solo cuando pueden cambiar el resultado.
 - `teams` publica un servicio de solo lectura con los equipos de una persona, los nombres y el bloqueo compartido: `projects` no consulta sus tablas. Un equipo que se archiva mientras se asocia no queda asociado después de archivado.
 - `projects` publica un registro donde otro módulo anota qué hacer antes de que un participante salga o pase a Viewer, dentro de la misma transacción (RN-14). Si falla, se revierte todo.
-- Limitación conocida: nadie usa todavía ese registro. Hasta T25, la clave foránea impide quitar a quien tenga tareas asignadas.
+- Ese registro lo usa T25 para borrar las asignaciones. Sin él, la clave foránea impide quitar a quien tenga tareas asignadas.
+
+#### T25 — Asignaciones
+
+2027-01-01 · Opus 5.6
+
+- Owner, Admin, Lead y Contributor asignan y desasignan tareas, con hasta 20 personas en cada una. Solo se asigna a un Lead o Contributor del proyecto que siga activo en la organización; a cualquier otra persona, exista o no, responde el mismo `409`. Repetir una asignación responde bien y no registra nada.
+- Las tareas muestran sus asignados, en orden de asignación, en todas las respuestas, y el listado se puede filtrar por uno. Salen de la misma consulta que las tareas, y sus nombres de la misma que los de quienes las crearon: el listado y el tablero hacen las mismas consultas que antes.
+- Quien sale del proyecto o pasa a Viewer pierde en la misma transacción todas sus asignaciones de ese proyecto, también las de tareas borradas (RN-14). La actividad guarda un solo hecho con la cantidad, que incluye las de tareas borradas. Con esto queda resuelta la limitación que indica T23.
+- Asignar a alguien mientras sale del proyecto, en cualquier orden, no deja una asignación suelta, y dos asignaciones simultáneas no superan el máximo.
+- Asignar no cambia `updatedAt` de la tarea.
+
+#### T26 — Comentarios
+
+2027-01-01 · Sonnet 5.6
+
+- Se puede comentar una tarea, listar sus comentarios del más antiguo al más nuevo, editar los propios y borrarlos según la matriz de permisos; el borrado es lógico. Nadie edita un comentario ajeno. El autor se muestra aunque ya no participe, y el listado hace las mismas consultas con cualquier cantidad de comentarios.
+- `isEdited` sale de comparar las dos fechas en la base. Guardar el mismo contenido no lo marca ni registra nada. El contenido se guarda tal como llega, sin recortar espacios.
+- Dos personas comentan la misma tarea sin esperarse, y una tarea que se está borrando no recibe comentarios nuevos. La actividad guarda la tarea, nunca el contenido.
+
+#### T27 — Refactorización de cierre de la fase 3
+
+2027-01-01 · Opus 5.6
+
+- Un pedido con cuerpo que no es `application/json` responde `415 UNSUPPORTED_MEDIA_TYPE` en toda la API; antes se ignoraba el cuerpo y un `PATCH` respondía `200` sin guardar nada. También si falta `Content-Type` y con tipos `+json`. Los formularios (`application/x-www-form-urlencoded`) no se ignoraban: funcionaban, y ahora también responden `415`. Un pedido sin cuerpo no cambia, con una excepción: si llega con `Transfer-Encoding: chunked` y un tipo que no es JSON responde `415` aunque el cuerpo esté vacío, porque saberlo obligaría a leerlo. Se decide antes que la ruta, el origen, la sesión y los permisos, solo con las cabeceras, así que la respuesta no revela nada.
+- `teams`, `projects`, `tasks` y `organizations` comparten lo que cada uno repetía: agregar los datos personales a una membresía, exigir un miembro activo, el modo de los bloqueos, los campos opcionales, de descripción y de fecha, y el recorrido de las rutas que se revisan al arrancar.
+- Los comentarios tienen su carpeta en `tasks/application/`, y los módulos dejan de exportar tipos que nadie importaba. Los contratos de Swagger no cambian.
+- Un test fija que editar y borrar un comentario bloquean la tarea en modo compartido. Los tests de la fase comparten la lectura de la actividad, el alta de participantes, los bloqueos y el envío de `PUT`.
+- Se comprobó con toda la suite de integración que ninguna transacción de la aplicación usa una segunda conexión.
+- Limitación conocida: Swagger no muestra el `415` en cada ruta.
 
 <!-- insertar: Fase 3 -->
 

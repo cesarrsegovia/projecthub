@@ -1,4 +1,7 @@
+import { applyDecorators } from '@nestjs/common';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { buildMessage, ValidateBy } from 'class-validator';
+import { CanBeEmpty } from './optional.decorators.js';
 
 function isCalendarDate(value: unknown): boolean {
   // PostgreSQL has no year 0.
@@ -27,4 +30,18 @@ export function IsCalendarDate(): PropertyDecorator {
       ),
     },
   });
+}
+
+/** An optional calendar date. `null` erases it. */
+export function CalendarDateField(example: string): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      type: String,
+      format: 'date',
+      nullable: true,
+      example,
+    }),
+    CanBeEmpty(),
+    IsCalendarDate(),
+  );
 }

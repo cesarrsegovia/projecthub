@@ -7,6 +7,7 @@ import { createApp } from '../src/app.setup.js';
 import type { Page } from '../src/common/pagination/index.js';
 import { ActivityService } from '../src/modules/activity/index.js';
 import type { ProjectAccessLevel } from '../src/modules/projects/index.js';
+import { readProjectActivity } from './support/activity.js';
 import { describePath, readApiDocument } from './support/api-document.js';
 import { expectError } from './support/expect-error.js';
 import { failNextTransaction } from './support/fail-transaction.js';
@@ -26,6 +27,7 @@ import {
 } from './support/projects.js';
 import { useTestEnv } from './support/test-env.js';
 import {
+  LOCK_PROJECTS,
   LOCK_ORGANIZATIONS,
   sendWhileHolding,
 } from './support/wait-for-lock.js';
@@ -45,7 +47,6 @@ interface ProjectBody {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
-const LOCK_PROJECTS = 'SELECT 1 FROM "projects" FOR UPDATE';
 
 // The one of the process: `useTestEnv()` replaces `process.env` with a copy,
 // and only this one changes the time zone.
@@ -114,16 +115,6 @@ describe('Projects', () => {
     return readBody(await client.get(pathOf(ids), token).expect(200));
   }
 
-  function readActivity(): Promise<unknown[]> {
-    return dataSource.query(
-      `SELECT "organization_id" AS "organizationId",
-         "project_id" AS "projectId", "resource_id" AS "resourceId",
-         "resource_type" AS "resourceType", "actor_user_id" AS "actorUserId",
-         "action", "metadata"
-       FROM "activity_logs" ORDER BY "created_at"`,
-    );
-  }
-
   function activityOf(
     { organizationId, projectId }: TestProjectIds,
     action: string,
@@ -182,7 +173,7 @@ describe('Projects', () => {
             role: 'LEAD',
           },
         ]);
-        expect(await readActivity()).toEqual([
+        expect(await readProjectActivity(dataSource)).toEqual([
           activityOf(ids, 'project.created'),
         ]);
       },
@@ -328,7 +319,7 @@ describe('Projects', () => {
       });
       expect(readBody(response).updatedAt).not.toBe(before.updatedAt);
       expect(await read(ids)).toEqual(response.body);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, 'project.updated', {
           fields: ['name', 'status', 'dueDate'],
         }),
@@ -367,7 +358,7 @@ describe('Projects', () => {
         expect(response.body).toEqual(before);
       }
       expect(await read(ids)).toEqual(before);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
 
     it('rejects null or anything unknown in the fields that need a value', async () => {
@@ -441,12 +432,12 @@ describe('Projects', () => {
         );
       }
       expect(await read(ids)).toEqual(before);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
 
       const response = await patch(ids, { visibility: 'PUBLIC' }).expect(200);
       expect(response.body).toMatchObject({ visibility: 'PUBLIC' });
       await patch(ids, { name: 'Artemis', visibility: 'PRIVATE' }).expect(200);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, 'project.visibility_changed', {
           from: 'PRIVATE',
           to: 'PUBLIC',
@@ -476,7 +467,7 @@ describe('Projects', () => {
         updatedAt: expect.stringMatching(ISO_DATE) as unknown,
       });
       expect(await read(ids)).toEqual(response.body);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, 'project.updated', { fields: ['name', 'description'] }),
       ]);
     });
@@ -543,7 +534,7 @@ describe('Projects', () => {
       const restored = await act(ids, 'restore').expect(200);
       expect(restored.body).toEqual({ ...before, updatedAt });
       expect(await read(ids)).toEqual(restored.body);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         activityOf(ids, 'project.archived'),
         activityOf(ids, 'project.restored'),
       ]);
@@ -569,7 +560,7 @@ describe('Projects', () => {
         expect(
           responses.find(({ status }) => status === 409)?.body,
         ).toMatchObject({ code });
-        expect(await readActivity()).toHaveLength(1);
+        expect(await readProjectActivity(dataSource)).toHaveLength(1);
       },
     );
 

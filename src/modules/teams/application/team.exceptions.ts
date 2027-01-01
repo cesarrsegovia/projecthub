@@ -28,13 +28,6 @@ export function teamNameTakenException(): ConflictException {
   });
 }
 
-export function memberNotFoundException(): NotFoundException {
-  return new NotFoundException({
-    code: 'MEMBER_NOT_FOUND',
-    message: 'Member not found',
-  });
-}
-
 export function teamMemberNotFoundException(): NotFoundException {
   return new NotFoundException({
     code: 'TEAM_MEMBER_NOT_FOUND',

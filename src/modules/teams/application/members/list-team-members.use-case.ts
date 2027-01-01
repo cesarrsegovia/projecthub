@@ -4,7 +4,6 @@ import { OrganizationMembersService } from '../../../organizations/index.js';
 import { TeamMembershipsRepository } from '../../persistence/team-memberships.repository.js';
 import { TeamAccessService } from '../team-access.service.js';
 import type { TeamMember } from '../teams.types.js';
-import { addProfiles } from './add-profiles.js';
 
 @Injectable()
 export class ListTeamMembersUseCase {
@@ -29,9 +28,6 @@ export class ListTeamMembersUseCase {
       active.map(({ userId }) => userId),
       page,
     );
-    const profiles = await this.members.findProfiles(
-      items.map(({ userId }) => userId),
-    );
-    return { items: addProfiles(items, profiles), nextCursor };
+    return { items: await this.members.addProfiles(items), nextCursor };
   }
 }

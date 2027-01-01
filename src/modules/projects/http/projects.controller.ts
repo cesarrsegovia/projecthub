@@ -44,6 +44,7 @@ import { RestoreProjectUseCase } from '../application/restore-project.use-case.j
 import { UpdateProjectUseCase } from '../application/update-project.use-case.js';
 import {
   INSUFFICIENT_PROJECT_ROLE,
+  PROJECT_ARCHIVED,
   PROJECT_NOT_FOUND,
 } from './api-descriptions.js';
 import { AuthorizeProject } from './authorize-project.decorator.js';
@@ -143,9 +144,7 @@ export class ProjectsController {
   @ApiBadRequestResponse({ description: 'Validation error' })
   @ApiForbiddenResponse({ description: INSUFFICIENT_PROJECT_ROLE })
   @ApiNotFoundResponse({ description: PROJECT_NOT_FOUND })
-  @ApiConflictResponse({
-    description: 'The organization or the project is archived',
-  })
+  @ApiConflictResponse({ description: PROJECT_ARCHIVED })
   update(
     @CurrentOrganization() { organizationId }: OrganizationContext,
     @CurrentProject() { id }: AccessibleProject,

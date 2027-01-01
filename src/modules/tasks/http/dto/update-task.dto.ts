@@ -1,10 +1,10 @@
 import type { TaskChanges } from '../../application/tasks.types.js';
 import type { TaskPriority, TaskStatus } from '../../domain/task-attributes.js';
 import {
-  DescriptionField,
   DueDateField,
   PriorityField,
   StatusField,
+  TaskDescriptionField,
   TitleField,
 } from './task-fields.decorators.js';
 
@@ -13,7 +13,7 @@ export class UpdateTaskDto implements TaskChanges {
   @TitleField({ optional: true })
   title?: string;
 
-  @DescriptionField()
+  @TaskDescriptionField()
   description?: string | null;
 
   @StatusField('It can go from any status to any other')

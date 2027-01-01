@@ -2,18 +2,22 @@ import { Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
 import { UserDirectoryService } from '../../../identity/index.js';
-import type { Member, MemberProfile, Membership } from './members.types.js';
+import type { MemberProfile, WithProfile } from './members.types.js';
 
-function toMember(
-  membership: Membership,
+interface UserRecord {
+  readonly userId: string;
+}
+
+function addProfile<T extends UserRecord>(
+  record: T,
   profile: MemberProfile | undefined,
-): Member {
+): WithProfile<T> {
   // The foreign key does not allow it.
   if (profile === undefined) {
     throw new Error('A member has no user');
   }
   const { firstName, lastName, email } = profile;
-  return { ...membership, firstName, lastName, email };
+  return { ...record, firstName, lastName, email };
 }
 
 @Injectable()
@@ -43,31 +47,32 @@ export class MemberProfilesService {
   }
 
   /**
-   * Adds the personal data, which belongs to `identity`, with one query and in
-   * the same order. Inside a transaction, pass its `manager`.
+   * Adds to each record the personal data of its user, which belongs to
+   * `identity`, with one query and in the same order. Inside a transaction, pass
+   * its `manager`.
    */
-  async addTo(
-    memberships: readonly Membership[],
+  async addTo<T extends UserRecord>(
+    records: readonly T[],
     manager?: EntityManager,
-  ): Promise<Member[]> {
+  ): Promise<Array<WithProfile<T>>> {
     const profiles = await this.findProfiles(
-      memberships.map(({ userId }) => userId),
+      records.map(({ userId }) => userId),
       manager,
     );
     const profilesById = new Map(
       profiles.map((profile) => [profile.userId, profile]),
     );
-    return memberships.map((membership) =>
-      toMember(membership, profilesById.get(membership.userId)),
+    return records.map((record) =>
+      addProfile(record, profilesById.get(record.userId)),
     );
   }
 
   /** `addTo()` for only one. */
-  async addToOne(
-    membership: Membership,
+  async addToOne<T extends UserRecord>(
+    record: T,
     manager?: EntityManager,
-  ): Promise<Member> {
-    const [profile] = await this.findProfiles([membership.userId], manager);
-    return toMember(membership, profile);
+  ): Promise<WithProfile<T>> {
+    const [profile] = await this.findProfiles([record.userId], manager);
+    return addProfile(record, profile);
   }
 }

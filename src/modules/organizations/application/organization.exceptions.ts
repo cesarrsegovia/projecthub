@@ -24,3 +24,10 @@ export function organizationArchivedException(): ConflictException {
     message: 'Organization is archived',
   });
 }
+
+export function memberNotFoundException(): NotFoundException {
+  return new NotFoundException({
+    code: 'MEMBER_NOT_FOUND',
+    message: 'Member not found',
+  });
+}

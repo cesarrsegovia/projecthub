@@ -4,17 +4,17 @@ import request from 'supertest';
 import { DataSource, type EntityManager } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.setup.js';
-import { DEFAULT_APP_URL } from '../src/common/config/env.validation.js';
 import { TransactionRunner } from '../src/common/database/index.js';
 import type { Page } from '../src/common/pagination/index.js';
 import {
   ParticipantWithdrawalRegistry,
   type ParticipantWithdrawal,
 } from '../src/modules/projects/index.js';
+import { readProjectActivity } from './support/activity.js';
 import { describePath, readApiDocument } from './support/api-document.js';
 import { expectError } from './support/expect-error.js';
 import { failNextTransaction } from './support/fail-transaction.js';
-import { IdentityClient, SESSION_COOKIE } from './support/identity-client.js';
+import { IdentityClient } from './support/identity-client.js';
 import {
   insertMembership,
   insertOrganization,
@@ -26,6 +26,7 @@ import { listPages } from './support/pages.js';
 import { insertProject, insertProjectMembership } from './support/projects.js';
 import { useTestEnv } from './support/test-env.js';
 import {
+  LOCK_PROJECTS,
   LOCK_ORGANIZATIONS,
   sendWhileHolding,
   waitForLock,
@@ -43,7 +44,6 @@ interface MemberBody {
 const ROLES = ['LEAD', 'CONTRIBUTOR', 'VIEWER'] as const;
 type Role = (typeof ROLES)[number];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
-const LOCK_PROJECTS = 'SELECT 1 FROM "projects" FOR UPDATE';
 
 describe('Project members', () => {
   useTestEnv();
@@ -103,11 +103,7 @@ describe('Project members', () => {
   }
 
   function put(userId: string, body: object, actor = ana): request.Test {
-    return request(client.server)
-      .put(path(`/${userId}`))
-      .set('Origin', DEFAULT_APP_URL)
-      .set('Cookie', `${SESSION_COOKIE}=${actor.token}`)
-      .send(body);
+    return client.put(path(`/${userId}`), body, actor.token);
   }
 
   function remove(userId: string, actor = ana): request.Test {
@@ -125,16 +121,6 @@ describe('Project members', () => {
       `SELECT "user_id" AS "userId", "role" FROM "project_memberships"
        WHERE "user_id" <> $1 ORDER BY "joined_at", "user_id"`,
       [lead.id],
-    );
-  }
-
-  function readActivity(): Promise<unknown[]> {
-    return dataSource.query(
-      `SELECT "organization_id" AS "organizationId",
-         "project_id" AS "projectId", "resource_id" AS "resourceId",
-         "resource_type" AS "resourceType", "actor_user_id" AS "actorUserId",
-         "action", "metadata"
-       FROM "activity_logs" ORDER BY "created_at"`,
     );
   }
 
@@ -195,7 +181,7 @@ describe('Project members', () => {
       await remove(eva.id.toUpperCase()).expect(204);
 
       expect(await readMemberships()).toEqual([]);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         fact('project.member_added', {
           userId: eva.id,
           role: 'CONTRIBUTOR',
@@ -219,7 +205,7 @@ describe('Project members', () => {
 
         expect(response.body).toMatchObject({ userId: eva.id, role });
         expect(withdrawals).toEqual([]);
-        expect(await readActivity()).toEqual([]);
+        expect(await readProjectActivity(dataSource)).toEqual([]);
       },
     );
 
@@ -227,7 +213,7 @@ describe('Project members', () => {
       'records with which role a person is added: %s',
       async (role) => {
         await put(eva.id, { role }).expect(200);
-        expect(await readActivity()).toEqual([
+        expect(await readProjectActivity(dataSource)).toEqual([
           fact('project.member_added', { userId: eva.id, role }),
         ]);
       },
@@ -370,7 +356,7 @@ describe('Project members', () => {
           'INSUFFICIENT_PROJECT_ROLE',
         );
       }
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
       // The project can stay without a lead.
       await remove(lead.id).expect(204);
     });
@@ -429,7 +415,7 @@ describe('Project members', () => {
         { userId: revoked.id, role: 'CONTRIBUTOR' },
       ]);
       expect(withdrawals).toEqual([]);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
 
       // The row of who left can be removed.
       await remove(revoked.id).expect(204);
@@ -441,7 +427,7 @@ describe('Project members', () => {
         expectError(await remove(userId), 404, 'PROJECT_MEMBER_NOT_FOUND');
       }
       expect(withdrawals).toEqual([]);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
 
     it('puts the access before the person', async () => {
@@ -521,7 +507,7 @@ describe('Project members', () => {
         expect(await readMemberships()).toEqual([
           { userId: eva.id, role: 'CONTRIBUTOR' },
         ]);
-        expect(await readActivity()).toEqual([]);
+        expect(await readProjectActivity(dataSource)).toEqual([]);
         expect(await dataSource.query(`SELECT "name" FROM "projects"`)).toEqual(
           [{ name: 'Apollo' }],
         );
@@ -546,7 +532,7 @@ describe('Project members', () => {
         expect(await readMemberships()).toEqual([
           { userId: eva.id, role: 'CONTRIBUTOR' },
         ]);
-        expect(await readActivity()).toEqual([]);
+        expect(await readProjectActivity(dataSource)).toEqual([]);
         expect(await dataSource.query(`SELECT "name" FROM "projects"`)).toEqual(
           [{ name: 'Apollo' }],
         );

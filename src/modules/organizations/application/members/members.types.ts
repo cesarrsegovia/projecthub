@@ -14,4 +14,8 @@ export interface MemberProfile {
   readonly email: string;
 }
 
-export interface Member extends Membership, MemberProfile {}
+/** Something saved about a user, with their personal data. */
+export type WithProfile<T extends { readonly userId: string }> = T &
+  MemberProfile;
+
+export type Member = WithProfile<Membership>;

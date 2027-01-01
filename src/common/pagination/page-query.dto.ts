@@ -1,14 +1,8 @@
 import { applyDecorators, type Type } from '@nestjs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  buildMessage,
-  IsInt,
-  Max,
-  Min,
-  ValidateBy,
-  ValidateIf,
-} from 'class-validator';
+import { buildMessage, IsInt, Max, Min, ValidateBy } from 'class-validator';
+import { CanBeLeftOut } from '../validation/index.js';
 import { decodeCursor } from './cursor.js';
 import type { PageRequest } from './page.js';
 
@@ -22,7 +16,7 @@ function CursorField(ranks?: number): PropertyDecorator {
       type: String,
       description: 'The `nextCursor` of the previous page',
     }),
-    ValidateIf((_object, value: unknown) => value !== undefined),
+    CanBeLeftOut(),
     IsCursor(ranks),
   );
 }

@@ -8,9 +8,7 @@ import {
 import { OrganizationMembersService } from '../../../organizations/index.js';
 import { TeamMembershipsRepository } from '../../persistence/team-memberships.repository.js';
 import { TeamAccessService } from '../team-access.service.js';
-import { memberNotFoundException } from '../team.exceptions.js';
 import type { TeamMember, TeamMembershipRecord } from '../teams.types.js';
-import { toTeamMember } from './add-profiles.js';
 
 export interface PutTeamMemberInput {
   readonly organizationId: string;
@@ -41,25 +39,18 @@ export class PutTeamMemberUseCase {
         actorUserId,
       );
       // The lock of the organization keeps the membership until the end.
-      const [member] = await this.members.findActive(
+      const member = await this.members.getActive(
         organizationId,
-        [input.userId],
+        input.userId,
         manager,
       );
-      if (member === undefined) {
-        throw memberNotFoundException();
-      }
       const membership = await this.save(
         manager,
         input,
         team.id,
         member.userId,
       );
-      const [profile] = await this.members.findProfiles(
-        [member.userId],
-        manager,
-      );
-      return toTeamMember(membership, profile);
+      return this.members.addProfile(membership, manager);
     });
   }
 

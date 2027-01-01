@@ -303,6 +303,29 @@ describe('Application skeleton integration', () => {
     expect(findRequestLogs('req-payload-413')).toHaveLength(1);
   });
 
+  it('logs exactly one line and sets x-request-id for a body that is not JSON (415), without its content', async () => {
+    const server = await bootTestApp();
+    stdout.lines.length = 0;
+
+    const response = await request(server)
+      .post('/test-probes/echo')
+      .set('Origin', DEFAULT_APP_URL)
+      .set('x-request-id', 'req-media-type')
+      .set('Content-Type', 'text/plain')
+      .send('RawSecretText')
+      .expect(415);
+
+    expect(response.headers['x-request-id']).toBe('req-media-type');
+    expect(response.body).toEqual({
+      statusCode: 415,
+      code: 'UNSUPPORTED_MEDIA_TYPE',
+      message: 'The body must be application/json',
+      requestId: 'req-media-type',
+    });
+    expect(findRequestLogs('req-media-type')).toHaveLength(1);
+    expect(stdout.lines.join('\n')).not.toContain('RawSecretText');
+  });
+
   it('transforms DTO payloads and rejects unknown properties globally', async () => {
     const server = await bootTestApp();
 

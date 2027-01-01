@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
 import type { OrganizationRole } from '../../../../common/access/index.js';
@@ -13,7 +9,10 @@ import { canManageRole } from '../../domain/manageable-roles.js';
 import { OrganizationMembershipsRepository } from '../../persistence/organization-memberships.repository.js';
 import { BackedInvitationsService } from '../invitations/backed-invitations.service.js';
 import { OrganizationAccessService } from '../organization-access.service.js';
-import { insufficientRoleException } from '../organization.exceptions.js';
+import {
+  insufficientRoleException,
+  memberNotFoundException,
+} from '../organization.exceptions.js';
 import { MemberProfilesService } from './member-profiles.service.js';
 import type { Member, Membership } from './members.types.js';
 
@@ -55,10 +54,7 @@ export class ChangeMemberRoleUseCase {
         ? await this.memberships.findActive(manager, organizationId, userId)
         : undefined;
       if (membership === undefined) {
-        throw new NotFoundException({
-          code: 'MEMBER_NOT_FOUND',
-          message: 'Member not found',
-        });
+        throw memberNotFoundException();
       }
       if (
         !canManageRole(actorRole, membership.role) ||

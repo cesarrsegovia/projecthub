@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { toLockClause, type LockMode } from '../../../common/database/index.js';
 import {
   paginate,
   type Page,
@@ -12,7 +13,6 @@ import type {
   ProjectRecord,
   ProjectWithRole,
 } from '../application/projects.types.js';
-import type { ProjectLockMode } from '../domain/project-access.js';
 
 const PROJECT_COLUMNS = `
          p."id",
@@ -152,12 +152,12 @@ export class ProjectsRepository {
     manager: EntityManager,
     organizationId: string,
     projectId: string,
-    mode: ProjectLockMode,
+    mode: LockMode,
   ): Promise<void> {
     await manager.query(
       `SELECT 1 FROM "projects"
        WHERE "organization_id" = $1 AND "id" = $2
-       ${mode === 'exclusive' ? 'FOR UPDATE' : 'FOR SHARE'}`,
+       ${toLockClause(mode)}`,
       [organizationId, projectId],
     );
   }

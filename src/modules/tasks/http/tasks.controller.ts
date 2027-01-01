@@ -38,6 +38,9 @@ import type { Page } from '../../../common/pagination/index.js';
 import {
   AuthorizeProject,
   CurrentProject,
+  INSUFFICIENT_PROJECT_ROLE,
+  PROJECT_ARCHIVED,
+  PROJECT_NOT_FOUND,
   type AccessibleProject,
 } from '../../projects/index.js';
 import { CreateTaskUseCase } from '../application/create-task.use-case.js';
@@ -51,6 +54,7 @@ import type {
   TaskSummary,
 } from '../application/tasks.types.js';
 import { UpdateTaskUseCase } from '../application/update-task.use-case.js';
+import { TASK_NOT_FOUND } from './api-descriptions.js';
 import { CreateTaskDto } from './dto/create-task.dto.js';
 import { ListTasksQueryDto } from './dto/list-tasks.query-dto.js';
 import {
@@ -61,14 +65,6 @@ import {
 import { UpdateTaskDto } from './dto/update-task.dto.js';
 
 const TASK_ID_PARAM = 'taskId';
-
-const PROJECT_NOT_FOUND =
-  'The organization or the project does not exist, or the user cannot see it';
-const TASK_NOT_FOUND =
-  'The organization, the project or the task does not exist, or the user cannot see it';
-const INSUFFICIENT_PROJECT_ROLE =
-  'Untrusted request origin, or insufficient role in the project';
-const ARCHIVED = 'The organization or the project is archived';
 
 @ApiTags('tasks')
 @ApiCookieAuth()
@@ -94,7 +90,7 @@ export class TasksController {
   @ApiBadRequestResponse({ description: 'Validation error' })
   @ApiForbiddenResponse({ description: INSUFFICIENT_PROJECT_ROLE })
   @ApiNotFoundResponse({ description: PROJECT_NOT_FOUND })
-  @ApiConflictResponse({ description: ARCHIVED })
+  @ApiConflictResponse({ description: PROJECT_ARCHIVED })
   @ApiTooManyRequestsResponse({ description: 'Rate limit exceeded' })
   create(
     @CurrentOrganization() { organizationId }: OrganizationContext,
@@ -114,7 +110,7 @@ export class TasksController {
     type: TasksPageResponseDto,
   })
   @ApiBadRequestResponse({
-    description: 'Invalid limit, cursor, status or priority',
+    description: 'Invalid limit, cursor, status, priority or assigneeId',
   })
   @ApiNotFoundResponse({ description: PROJECT_NOT_FOUND })
   list(
@@ -127,6 +123,7 @@ export class TasksController {
       projectId: id,
       status: query.status,
       priority: query.priority,
+      assigneeUserId: query.assigneeId,
       page: query.toPageRequest(),
     });
   }
@@ -173,7 +170,7 @@ export class TasksController {
   @ApiBadRequestResponse({ description: 'Validation error' })
   @ApiForbiddenResponse({ description: INSUFFICIENT_PROJECT_ROLE })
   @ApiNotFoundResponse({ description: TASK_NOT_FOUND })
-  @ApiConflictResponse({ description: ARCHIVED })
+  @ApiConflictResponse({ description: PROJECT_ARCHIVED })
   update(
     @CurrentOrganization() { organizationId }: OrganizationContext,
     @CurrentProject() { id }: AccessibleProject,
@@ -200,7 +197,7 @@ export class TasksController {
   @ApiNoContentResponse({ description: 'Deleted' })
   @ApiForbiddenResponse({ description: INSUFFICIENT_PROJECT_ROLE })
   @ApiNotFoundResponse({ description: TASK_NOT_FOUND })
-  @ApiConflictResponse({ description: ARCHIVED })
+  @ApiConflictResponse({ description: PROJECT_ARCHIVED })
   delete(
     @CurrentOrganization() { organizationId }: OrganizationContext,
     @CurrentProject() { id }: AccessibleProject,

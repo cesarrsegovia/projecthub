@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { DiscoveryModule } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseModule } from '../../common/database/index.js';
 import { ActivityModule } from '../activity/index.js';
@@ -10,6 +9,7 @@ import { CreateProjectUseCase } from './application/create-project.use-case.js';
 import { ListProjectsUseCase } from './application/list-projects.use-case.js';
 import { ListProjectMembersUseCase } from './application/members/list-project-members.use-case.js';
 import { ParticipantWithdrawalRegistry } from './application/members/participant-withdrawal.registry.js';
+import { ProjectParticipantsService } from './application/members/project-participants.service.js';
 import { PutProjectMemberUseCase } from './application/members/put-project-member.use-case.js';
 import { RemoveProjectMemberUseCase } from './application/members/remove-project-member.use-case.js';
 import { ProjectAccessService } from './application/project-access.service.js';
@@ -35,7 +35,6 @@ import { ProjectsRepository } from './persistence/projects.repository.js';
     TypeOrmModule.forFeature([Project, ProjectMembership, ProjectTeam]),
     ActivityModule,
     DatabaseModule,
-    DiscoveryModule,
     OrganizationsModule,
     TeamsModule,
   ],
@@ -55,6 +54,7 @@ import { ProjectsRepository } from './persistence/projects.repository.js';
     ParticipantWithdrawalRegistry,
     ProjectAccessService,
     ProjectMembershipsRepository,
+    ProjectParticipantsService,
     ProjectRoutesCheck,
     ProjectTeamsRepository,
     ProjectsRepository,
@@ -65,6 +65,10 @@ import { ProjectsRepository } from './persistence/projects.repository.js';
     UpdateProjectUseCase,
   ],
   // Nest creates `ProjectGuard`, which needs it, in the module of each route.
-  exports: [ParticipantWithdrawalRegistry, ProjectAccessService],
+  exports: [
+    ParticipantWithdrawalRegistry,
+    ProjectAccessService,
+    ProjectParticipantsService,
+  ],
 })
 export class ProjectsModule {}

@@ -1,10 +1,10 @@
 import type { NewTask } from '../../application/tasks.types.js';
 import type { TaskPriority, TaskStatus } from '../../domain/task-attributes.js';
 import {
-  DescriptionField,
   DueDateField,
   PriorityField,
   StatusField,
+  TaskDescriptionField,
   TitleField,
 } from './task-fields.decorators.js';
 
@@ -12,7 +12,7 @@ export class CreateTaskDto implements NewTask {
   @TitleField()
   title!: string;
 
-  @DescriptionField()
+  @TaskDescriptionField()
   description?: string | null;
 
   @StatusField('`TODO` if it is not sent')

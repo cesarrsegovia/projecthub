@@ -1,15 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
+import type { LockMode } from '../../../common/database/index.js';
 import {
   ProjectAccessService,
   type AccessibleProject,
   type ProjectWriteAction,
 } from '../../projects/index.js';
-import {
-  TasksRepository,
-  type TaskLockMode,
-} from '../persistence/tasks.repository.js';
+import { TasksRepository } from '../persistence/tasks.repository.js';
 import { taskNotFoundException } from './task.exceptions.js';
 import type { TaskIds, TaskRecord } from './tasks.types.js';
 
@@ -20,7 +18,7 @@ export type TaskAction = Extract<
 >;
 
 /** Exclusive to change the task or its assignments (ADR-0006). */
-const LOCK_MODE_BY_ACTION: Readonly<Record<TaskAction, TaskLockMode>> = {
+const LOCK_MODE_BY_ACTION: Readonly<Record<TaskAction, LockMode>> = {
   'task.write': 'exclusive',
   'task.assign': 'exclusive',
   'task.delete': 'exclusive',

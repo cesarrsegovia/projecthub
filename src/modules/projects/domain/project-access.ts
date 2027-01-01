@@ -42,12 +42,20 @@ const LEVELS_BY_ACTION = {
   'project.restore': ['FULL'],
 } as const satisfies Readonly<Record<string, readonly ProjectAccessLevel[]>>;
 
+/** The participants that can have tasks (RN-14). */
+export const TASK_HOLDER_ROLES = [
+  'LEAD',
+  'CONTRIBUTOR',
+] as const satisfies readonly ProjectRole[];
+
 export type ProjectAction = keyof typeof LEVELS_BY_ACTION;
 export type ProjectWriteAction = Exclude<ProjectAction, 'project.view'>;
 
 /**
  * `'exclusive'`, to change the project, its participants or its teams.
  * `'shared'`, to write inside it while it does not change (ADR-0006).
+ *
+ * It repeats `LockMode` because `domain/` cannot import `common/database`.
  */
 export type ProjectLockMode = 'exclusive' | 'shared';
 

@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { DeclaredRoutesService } from './declared-routes.service.js';
 import { OrganizationRoutesCheck } from './organization-routes.check.js';
 import { OriginGuard } from './origin.guard.js';
 import {
@@ -39,7 +40,7 @@ const SET_BY_EACH_ROUTE = { limit: 0, ttl: 0, blockDuration: 0 };
       ],
     }),
   ],
-  providers: [OrganizationRoutesCheck, OriginGuard],
-  exports: [OriginGuard, ThrottlerModule],
+  providers: [DeclaredRoutesService, OrganizationRoutesCheck, OriginGuard],
+  exports: [DeclaredRoutesService, OriginGuard, ThrottlerModule],
 })
 export class AccessModule {}

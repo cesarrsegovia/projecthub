@@ -7,6 +7,11 @@ export {
 } from './authenticated-user.js';
 export { CurrentUser } from './current-user.decorator.js';
 export {
+  DeclaredRoutesService,
+  hasPathParameter,
+  type DeclaredRoute,
+} from './declared-routes.service.js';
+export {
   CurrentOrganization,
   getOrganizationContext,
   setOrganizationContext,

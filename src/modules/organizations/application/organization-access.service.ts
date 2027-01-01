@@ -2,16 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
 import type { OrganizationRole } from '../../../common/access/index.js';
+import type { LockMode } from '../../../common/database/index.js';
 import { OrganizationsRepository } from '../persistence/organizations.repository.js';
 import {
   insufficientRoleException,
   organizationArchivedException,
   organizationNotFoundException,
 } from './organization.exceptions.js';
-import type {
-  MemberOrganization,
-  OrganizationLockMode,
-} from './organizations.types.js';
+import type { MemberOrganization } from './organizations.types.js';
 
 export interface OrganizationAccessRequirement {
   /** Without them, being a member is enough. */
@@ -21,7 +19,7 @@ export interface OrganizationAccessRequirement {
 }
 
 export interface OrganizationLockRequirement extends OrganizationAccessRequirement {
-  readonly mode: OrganizationLockMode;
+  readonly mode: LockMode;
 }
 
 /** The only place that decides who can do what in an organization. */

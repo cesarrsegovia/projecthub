@@ -110,6 +110,26 @@ export class ProjectMembershipsRepository {
     return rows.map(({ userId }) => userId);
   }
 
+  /** Who of `userIds` has one of `roles`. Inside a transaction, pass its `manager`. */
+  async listUserIdsWithRoles(
+    organizationId: string,
+    projectId: string,
+    userIds: readonly string[],
+    roles: readonly ProjectRole[],
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<string[]> {
+    const rows = await executor.query<Array<{ userId: string }>>(
+      `SELECT "user_id" AS "userId"
+       FROM "project_memberships"
+       WHERE "organization_id" = $1
+         AND "project_id" = $2
+         AND "user_id" = ANY($3::uuid[])
+         AND "role" = ANY($4::text[])`,
+      [organizationId, projectId, userIds, roles],
+    );
+    return rows.map(({ userId }) => userId);
+  }
+
   /**
    * The memberships of `userIds` in the project, from the oldest to the newest.
    * The filter is part of the query, so that every page but the last one is

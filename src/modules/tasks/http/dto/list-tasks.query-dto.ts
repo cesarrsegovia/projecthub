@@ -4,7 +4,11 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '../../domain/task-attributes.js';
-import { PriorityField, StatusField } from './task-fields.decorators.js';
+import {
+  AssigneeIdField,
+  PriorityField,
+  StatusField,
+} from './task-fields.decorators.js';
 
 export class ListTasksQueryDto extends RankedPageQueryDto(
   TASK_PRIORITIES.length,
@@ -14,4 +18,7 @@ export class ListTasksQueryDto extends RankedPageQueryDto(
 
   @PriorityField('Only the ones with this priority')
   priority?: TaskPriority;
+
+  @AssigneeIdField('Only the ones assigned to this person')
+  assigneeId?: string;
 }

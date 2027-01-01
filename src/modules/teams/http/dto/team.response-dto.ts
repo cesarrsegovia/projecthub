@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PageResponseDto } from '../../../../common/pagination/index.js';
 import type { TeamView } from '../../application/teams.types.js';
+import { DESCRIPTION_MAX_LENGTH } from './team-description.decorator.js';
 
 export class TeamResponseDto implements TeamView {
   @ApiProperty({
@@ -12,7 +13,11 @@ export class TeamResponseDto implements TeamView {
   @ApiProperty({ minLength: 1, maxLength: 100, example: 'Backend' })
   name!: string;
 
-  @ApiProperty({ type: String, nullable: true, maxLength: 2000 })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: DESCRIPTION_MAX_LENGTH,
+  })
   description!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })

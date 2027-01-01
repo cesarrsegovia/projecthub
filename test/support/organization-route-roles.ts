@@ -144,6 +144,37 @@ export const ORGANIZATION_ROUTES: Readonly<Record<string, OrganizationRoute>> =
       roles: ORGANIZATION_ROLES,
       insertIds: insertProjectId,
     },
+    'PUT /organizations/:organizationId/projects/:projectId/tasks/:taskId/assignees/:userId':
+      {
+        roles: ORGANIZATION_ROLES,
+        insertIds: insertProjectId,
+      },
+    'DELETE /organizations/:organizationId/projects/:projectId/tasks/:taskId/assignees/:userId':
+      {
+        roles: ORGANIZATION_ROLES,
+        insertIds: insertProjectId,
+      },
+    'GET /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments':
+      {
+        roles: ORGANIZATION_ROLES,
+      },
+    'POST /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments':
+      {
+        roles: ORGANIZATION_ROLES,
+        body: { content: 'Looks good' },
+        insertIds: insertProjectId,
+      },
+    'PATCH /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments/:commentId':
+      {
+        roles: ORGANIZATION_ROLES,
+        body: { content: 'Looks great' },
+        insertIds: insertProjectId,
+      },
+    'DELETE /organizations/:organizationId/projects/:projectId/tasks/:taskId/comments/:commentId':
+      {
+        roles: ORGANIZATION_ROLES,
+        insertIds: insertProjectId,
+      },
     'POST /organizations/:organizationId/archive': { roles: ['OWNER'] },
     'POST /organizations/:organizationId/restore': { roles: ['OWNER'] },
     'POST /organizations/:organizationId/teams': {

@@ -135,7 +135,7 @@ flowchart LR
 | [T24](tareas/T24-tareas.md) | Opus 5.6, también las [correcciones](tareas/T24-correcciones.md) | Sonnet 5.6 y Opus 5.6 | Con T23 |
 | [T25](tareas/T25-asignaciones.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T26 |
 | [T26](tareas/T26-comentarios.md) | Sonnet 5.6 | Sonnet 5.6 y Opus 5.6 | Con T25 |
-| [T27](tareas/T27-cierre-fase-3.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
+| [T27](tareas/T27-cierre-fase-3.md) | Opus 5.6, también las [correcciones](tareas/T27-correcciones.md) | Sonnet 5.6 y Opus 5.6 | No |
 
 Decisiones de la fase:
 

@@ -1,8 +1,9 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { Matches, ValidateIf } from 'class-validator';
+import { Matches } from 'class-validator';
 import { CodePointLength } from './code-point-length.decorator.js';
+import { CanBeLeftOut } from './optional.decorators.js';
 import { IsPlainText } from './plain-text.decorator.js';
 import { IsWellFormedString } from './well-formed-string.decorator.js';
 
@@ -36,9 +37,7 @@ export function DisplayNameField(
       example,
       required: !optional,
     }),
-    ...(optional
-      ? [ValidateIf((_object, value: unknown) => value !== undefined)]
-      : []),
+    ...(optional ? [CanBeLeftOut()] : []),
     Transform(({ value }: { value: unknown }) =>
       typeof value === 'string' ? value.trim() : value,
     ),

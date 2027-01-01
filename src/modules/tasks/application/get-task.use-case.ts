@@ -11,6 +11,6 @@ export class GetTaskUseCase {
   ) {}
 
   async execute(ids: TaskIds): Promise<TaskDetails> {
-    return this.people.addCreator(await this.access.find(ids));
+    return this.people.addPeopleToOne(await this.access.find(ids));
   }
 }

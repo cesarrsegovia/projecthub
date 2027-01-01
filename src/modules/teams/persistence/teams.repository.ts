@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
+import { toLockClause, type LockMode } from '../../../common/database/index.js';
 import {
   paginate,
   type Page,
@@ -8,7 +9,6 @@ import {
 } from '../../../common/pagination/index.js';
 import type {
   TeamChanges,
-  TeamLockMode,
   TeamSummary,
   TeamView,
 } from '../application/teams.types.js';
@@ -146,12 +146,12 @@ export class TeamsRepository {
     manager: EntityManager,
     organizationId: string,
     teamId: string,
-    mode: TeamLockMode,
+    mode: LockMode,
   ): Promise<void> {
     await manager.query(
       `SELECT 1 FROM "teams"
        WHERE "organization_id" = $1 AND "id" = $2
-       ${mode === 'exclusive' ? 'FOR UPDATE' : 'FOR SHARE'}`,
+       ${toLockClause(mode)}`,
       [organizationId, teamId],
     );
   }

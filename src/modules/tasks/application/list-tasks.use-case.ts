@@ -16,6 +16,6 @@ export class ListTasksUseCase {
 
   async execute(query: TasksQuery): Promise<Page<TaskSummary>> {
     const { items, nextCursor } = await this.tasks.list(query);
-    return { items: await this.people.addCreators(items), nextCursor };
+    return { items: await this.people.addPeople(items), nextCursor };
   }
 }

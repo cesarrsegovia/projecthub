@@ -43,6 +43,10 @@ export class IdentityClient {
     return this.write('patch', path, body, token);
   }
 
+  put(path: string, body?: object, token?: string): request.Test {
+    return this.write('put', path, body, token);
+  }
+
   delete(path: string, token?: string): request.Test {
     return this.write('delete', path, undefined, token);
   }
@@ -71,7 +75,7 @@ export class IdentityClient {
   }
 
   private write(
-    method: 'post' | 'patch' | 'delete',
+    method: 'post' | 'patch' | 'put' | 'delete',
     path: string,
     body: object | undefined,
     token: string | undefined,

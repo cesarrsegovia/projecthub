@@ -1,12 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, ValidateIf } from 'class-validator';
+import { IsBoolean } from 'class-validator';
+import { CanBeLeftOut } from '../../../../common/validation/index.js';
 
 export class TeamMemberDto {
   @ApiPropertyOptional({
     default: false,
     description: 'Informative: it gives no permissions',
   })
-  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @CanBeLeftOut()
   @IsBoolean()
   isLead?: boolean;
 }

@@ -4,16 +4,16 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.setup.js';
-import { DEFAULT_APP_URL } from '../src/common/config/env.validation.js';
 import { TransactionRunner } from '../src/common/database/index.js';
 import type { Page } from '../src/common/pagination/index.js';
 import { ProjectAccessService } from '../src/modules/projects/index.js';
 import { TeamDirectoryService } from '../src/modules/teams/index.js';
+import { readProjectActivity } from './support/activity.js';
 import { captureError } from './support/capture-error.js';
 import { describePath, readApiDocument } from './support/api-document.js';
 import { expectError } from './support/expect-error.js';
 import { failNextTransaction } from './support/fail-transaction.js';
-import { IdentityClient, SESSION_COOKIE } from './support/identity-client.js';
+import { IdentityClient } from './support/identity-client.js';
 import {
   insertMembership,
   insertOrganizationFor,
@@ -25,10 +25,15 @@ import {
   insertProject,
   insertProjectMembership,
   insertProjectTeam,
+  registerParticipant,
 } from './support/projects.js';
 import { insertTeam, insertTeamMembership } from './support/teams.js';
 import { useTestEnv } from './support/test-env.js';
-import { sendWhileHolding, waitForLock } from './support/wait-for-lock.js';
+import {
+  LOCK_PROJECTS,
+  sendWhileHolding,
+  waitForLock,
+} from './support/wait-for-lock.js';
 
 interface TeamBody {
   id: string;
@@ -38,7 +43,6 @@ interface TeamBody {
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
-const LOCK_PROJECTS = 'SELECT 1 FROM "projects" FOR UPDATE';
 const LOCK_TEAMS = 'SELECT 1 FROM "teams" FOR UPDATE';
 
 describe('Project teams', () => {
@@ -82,19 +86,12 @@ describe('Project teams', () => {
     return user;
   }
 
-  async function participate(
+  function participate(
     name: string,
     role: 'LEAD' | 'CONTRIBUTOR' | 'VIEWER',
   ): Promise<TestUser> {
-    const user = await join(name);
-    await insertProjectMembership(
-      app,
-      organizationId,
-      projectId,
-      user.id,
-      role,
-    );
-    return user;
+    const ids = { organizationId, projectId };
+    return registerParticipant(app, client, ids, name, role);
   }
 
   function projectPath(suffix = '', project = projectId): string {
@@ -102,10 +99,7 @@ describe('Project teams', () => {
   }
 
   function add(team = teamId, actor = ana): request.Test {
-    return request(client.server)
-      .put(projectPath(`/teams/${team}`))
-      .set('Origin', DEFAULT_APP_URL)
-      .set('Cookie', `${SESSION_COOKIE}=${actor.token}`);
+    return client.put(projectPath(`/teams/${team}`), undefined, actor.token);
   }
 
   function remove(team = teamId, actor = ana): request.Test {
@@ -131,16 +125,6 @@ describe('Project teams', () => {
     return dataSource.query(
       `SELECT "project_id" AS "projectId", "team_id" AS "teamId"
        FROM "project_teams" ORDER BY "assigned_at"`,
-    );
-  }
-
-  function readActivity(): Promise<unknown[]> {
-    return dataSource.query(
-      `SELECT "organization_id" AS "organizationId",
-         "project_id" AS "projectId", "resource_id" AS "resourceId",
-         "resource_type" AS "resourceType", "actor_user_id" AS "actorUserId",
-         "action", "metadata"
-       FROM "activity_logs" ORDER BY "created_at"`,
     );
   }
 
@@ -171,7 +155,7 @@ describe('Project teams', () => {
       await remove(teamId.toUpperCase()).expect(204);
 
       expect(await readProjectTeams()).toEqual([]);
-      expect(await readActivity()).toEqual([
+      expect(await readProjectActivity(dataSource)).toEqual([
         fact('project.team_added'),
         fact('project.team_removed'),
       ]);
@@ -224,7 +208,7 @@ describe('Project teams', () => {
       }
       expectError(await remove(), 404, 'PROJECT_TEAM_NOT_FOUND');
       expect(await readProjectTeams()).toEqual([]);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
 
     it('does not accept an archived team, but removes one', async () => {
@@ -266,7 +250,7 @@ describe('Project teams', () => {
       failNextTransaction(app);
       await remove().expect(500);
       expect(await readProjectTeams()).toHaveLength(1);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
   });
 
@@ -281,7 +265,9 @@ describe('Project teams', () => {
       );
       expect(responses.map(({ status }) => status)).toEqual([200, 200]);
       expect(responses[0]?.body).toEqual(responses[1]?.body);
-      expect(await readActivity()).toEqual([fact('project.team_added')]);
+      expect(await readProjectActivity(dataSource)).toEqual([
+        fact('project.team_added'),
+      ]);
     });
 
     it('do not add a team that is archived while it waits', async () => {
@@ -293,7 +279,7 @@ describe('Project teams', () => {
       );
       expectError(response, 409, 'TEAM_ARCHIVED');
       expect(await readProjectTeams()).toEqual([]);
-      expect(await readActivity()).toEqual([]);
+      expect(await readProjectActivity(dataSource)).toEqual([]);
     });
 
     it.each(['archive first', 'add first'])(
@@ -353,7 +339,7 @@ describe('Project teams', () => {
         );
         expectError(response, 409, 'PROJECT_ARCHIVED');
         expect(await readProjectTeams()).toEqual(before);
-        expect(await readActivity()).toEqual([]);
+        expect(await readProjectActivity(dataSource)).toEqual([]);
       },
     );
 
@@ -575,11 +561,7 @@ describe('Project teams', () => {
           await client.patch(projectPath(), { name: 'X' }, eva.token),
           await client.post(projectPath('/archive'), {}, eva.token),
           await client.post(projectPath('/restore'), {}, eva.token),
-          await request(client.server)
-            .put(member)
-            .set('Origin', DEFAULT_APP_URL)
-            .set('Cookie', `${SESSION_COOKIE}=${eva.token}`)
-            .send({ role: 'LEAD' }),
+          await client.put(member, { role: 'LEAD' }, eva.token),
           await client.delete(member, eva.token),
           await add(teamId, eva),
           await remove(teamId, eva),

@@ -50,7 +50,7 @@ export class CreateTaskUseCase {
         resourceType: 'task',
         resourceId: task.id,
       });
-      return this.people.addCreator(task, manager);
+      return this.people.addPeopleToOne(task, manager);
     });
   }
 }

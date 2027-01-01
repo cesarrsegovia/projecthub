@@ -1,12 +1,14 @@
-import { DisplayNameField } from '../../../../common/validation/index.js';
+import {
+  CalendarDateField,
+  DisplayNameField,
+} from '../../../../common/validation/index.js';
 import type { ProjectChanges } from '../../application/projects.types.js';
 import type {
   ProjectStatus,
   ProjectVisibility,
 } from '../../domain/project-attributes.js';
 import {
-  DateField,
-  DescriptionField,
+  ProjectDescriptionField,
   StatusField,
   VisibilityField,
 } from './project-fields.decorators.js';
@@ -16,7 +18,7 @@ export class UpdateProjectDto implements ProjectChanges {
   @DisplayNameField('Website redesign', { optional: true })
   name?: string;
 
-  @DescriptionField()
+  @ProjectDescriptionField()
   description?: string | null;
 
   @VisibilityField('Only owners and admins of the organization can change it')
@@ -25,9 +27,9 @@ export class UpdateProjectDto implements ProjectChanges {
   @StatusField('Informative: a completed project can still be changed')
   status?: ProjectStatus;
 
-  @DateField('2026-03-01')
+  @CalendarDateField('2026-03-01')
   startDate?: string | null;
 
-  @DateField('2026-06-30')
+  @CalendarDateField('2026-06-30')
   dueDate?: string | null;
 }

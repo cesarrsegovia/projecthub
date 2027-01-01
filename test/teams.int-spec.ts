@@ -8,14 +8,13 @@ import {
   ORGANIZATION_ROLES,
   type OrganizationRole,
 } from '../src/common/access/index.js';
-import { DEFAULT_APP_URL } from '../src/common/config/env.validation.js';
 import type { Page } from '../src/common/pagination/index.js';
 import { TransactionRunner } from '../src/common/database/index.js';
 import { ActivityService } from '../src/modules/activity/index.js';
 import { readActivity } from './support/activity.js';
 import { describePath, readApiDocument } from './support/api-document.js';
 import { expectError } from './support/expect-error.js';
-import { IdentityClient, SESSION_COOKIE } from './support/identity-client.js';
+import { IdentityClient } from './support/identity-client.js';
 import {
   insertMembership,
   insertOrganization,
@@ -129,11 +128,7 @@ describe('Teams', () => {
     body?: object,
     actor = ana,
   ): request.Test {
-    const call = request(client.server)
-      .put(path(`/${teamId}/members/${userId}`))
-      .set('Origin', DEFAULT_APP_URL)
-      .set('Cookie', `${SESSION_COOKIE}=${actor.token}`);
-    return body === undefined ? call : call.send(body);
+    return client.put(path(`/${teamId}/members/${userId}`), body, actor.token);
   }
 
   function remove(teamId: string, userId: string, actor = ana): request.Test {

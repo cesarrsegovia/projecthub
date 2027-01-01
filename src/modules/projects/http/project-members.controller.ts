@@ -39,6 +39,7 @@ import type {
 } from '../application/projects.types.js';
 import {
   INSUFFICIENT_PROJECT_ROLE,
+  PROJECT_ARCHIVED,
   PROJECT_NOT_FOUND,
 } from './api-descriptions.js';
 import { AuthorizeProject } from './authorize-project.decorator.js';
@@ -104,9 +105,7 @@ export class ProjectMembersController {
   @ApiNotFoundResponse({
     description: `${PROJECT_NOT_FOUND}. Also if the person is not an active member of the organization`,
   })
-  @ApiConflictResponse({
-    description: 'The organization or the project is archived',
-  })
+  @ApiConflictResponse({ description: PROJECT_ARCHIVED })
   put(
     @CurrentOrganization() { organizationId }: OrganizationContext,
     @CurrentProject() { id }: AccessibleProject,
@@ -137,9 +136,7 @@ export class ProjectMembersController {
   @ApiNotFoundResponse({
     description: `${PROJECT_NOT_FOUND}. Also if the person does not participate in it`,
   })
-  @ApiConflictResponse({
-    description: 'The organization or the project is archived',
-  })
+  @ApiConflictResponse({ description: PROJECT_ARCHIVED })
   remove(
     @CurrentOrganization() { organizationId }: OrganizationContext,
     @CurrentProject() { id }: AccessibleProject,

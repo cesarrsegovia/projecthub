@@ -2,16 +2,16 @@
 
 ProjectHub es un SaaS de gestión de proyectos para organizaciones que trabajan con equipos, proyectos y tareas. Varias organizaciones comparten la misma plataforma, y una persona puede pertenecer a más de una. Forma parte de un portfolio de arquitecturas backend; esta es la del monolito modular, con NestJS y PostgreSQL.
 
-**Estado:** están terminados el diseño, la base técnica, la identidad de las personas y las organizaciones ([fases 0 a 2](#hoja-de-ruta)).
+**Estado:** están terminados el diseño, la base técnica, la identidad de las personas, las organizaciones y el trabajo con equipos, proyectos y tareas ([fases 0 a 3](#hoja-de-ruta)).
 
-- **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker. De la [fase 1](docs/plan/plan.md#fase-1) están el registro, el inicio y cierre de sesión, la recuperación y el cambio de contraseña, el perfil y el control de acceso por sesión. De la [fase 2](docs/plan/plan.md#fase-2), las organizaciones con sus miembros, roles, invitaciones por correo y registro de actividad.
-- **Pendiente:** equipos, proyectos y tareas, con sus tablas, y la baja de miembros. Tampoco hay frontend: la API se prueba desde Swagger.
+- **Hecho:** la API arranca, se conecta a PostgreSQL y expone sus controles de salud. Hay logs y errores uniformes, soporte para migraciones, límites entre módulos verificados, tests e imagen Docker. De la [fase 1](docs/plan/plan.md#fase-1) están el registro, el inicio y cierre de sesión, la recuperación y el cambio de contraseña, el perfil y el control de acceso por sesión. De la [fase 2](docs/plan/plan.md#fase-2), las organizaciones con sus miembros, roles, invitaciones por correo y registro de actividad. De la [fase 3](docs/plan/plan.md#fase-3), los equipos, los proyectos públicos y privados con sus participantes, y las tareas con tablero Kanban, asignaciones y comentarios.
+- **Pendiente:** la baja de miembros, eliminar la cuenta y el resumen general. Tampoco hay frontend: la API se prueba desde Swagger.
 
 Para levantarlo, ver [Puesta en marcha](#puesta-en-marcha).
 
 ## Desafíos técnicos
 
-De estos cinco, hoy están implementados el aislamiento entre organizaciones, los permisos del nivel organización, las operaciones simultáneas y la verificación de los límites entre módulos. Los permisos de proyecto y la baja describen el diseño aprobado.
+De estos cinco, hoy están implementados los cuatro primeros. La baja de un miembro describe el diseño aprobado.
 
 ### Aislamiento entre organizaciones
 
@@ -22,19 +22,19 @@ Un `WHERE` olvidado o un ID ajeno no deberían mezclar datos de dos clientes. Se
 
 El control de acceso es global: toda ruta exige sesión salvo que se marque como pública, así que un endpoint nuevo nace protegido. Toda ruta de una organización exige además una membresía activa. Ver [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md).
 
-Las claves foráneas impiden relaciones cruzadas, pero no lecturas indebidas. Por eso un test recorre todas las rutas registradas y las llama con una persona de otra organización, con un miembro dado de baja y con un ID inexistente: las tres tienen que dar el mismo `404`. Otro prueba los cuatro roles en cada ruta, contra una tabla escrita a mano. Agregar una ruta sin declararla hace fallar los tests. Row-Level Security queda como segunda capa para una etapa posterior. Ver [ADR-0001](docs/architecture/adr/0001-estrategia-multi-tenant.md).
+Las claves foráneas impiden relaciones cruzadas, pero no lecturas indebidas. Por eso un test recorre todas las rutas registradas y las llama con una persona de otra organización, con un miembro dado de baja y con un ID inexistente: las tres tienen que dar el mismo `404`. Otros prueban los roles de la organización y los niveles de acceso al proyecto en cada ruta, contra tablas escritas a mano. Agregar una ruta sin declararla hace fallar los tests. Row-Level Security queda como segunda capa para una etapa posterior. Ver [ADR-0001](docs/architecture/adr/0001-estrategia-multi-tenant.md).
 
 ### Permisos en dos niveles
 
 Cada persona tiene un rol en la organización (Owner, Admin, Project Manager o Member) y puede tener otro en cada proyecto (Lead, Contributor o Viewer). Owner y Admin controlan todos los proyectos; para el resto decide el rol de proyecto. Pertenecer a un equipo asociado a un proyecto privado solo permite leerlo.
 
-La respuesta también cuida qué se revela: `404` si el recurso no existe o la persona no puede verlo, `403` si puede verlo pero no hacer esa acción, y `409` si tiene permiso pero el proyecto está archivado. Ver la [matriz de permisos](docs/domain/permisos.md).
+La respuesta también cuida qué se revela: `404` si el recurso no existe o la persona no puede verlo, `403` si puede verlo pero no hacer esa acción, y `409` si tiene permiso pero el proyecto está archivado. Un solo lugar del código decide todo esto, y cada ruta de un proyecto declara qué acción realiza: si falta, la aplicación no arranca. Ver la [matriz de permisos](docs/domain/permisos.md).
 
 ### Operaciones simultáneas
 
-Dos Owners que se quitan el rol en el mismo instante podrían dejar la organización sin ninguno, y una invitación podría aceptarse justo mientras se revoca. Para evitarlo, toda escritura en una organización bloquea primero su fila y vuelve a leer lo que necesita: rol, membresía e invitación. Quien pierde el permiso mientras espera no guarda su cambio.
+Dos Owners que se quitan el rol en el mismo instante podrían dejar la organización sin ninguno, y una tarea podría asignarse a alguien justo mientras lo sacan del proyecto. Para evitarlo, toda escritura bloquea primero las filas de las que depende y vuelve a leer los permisos. Quien los pierde mientras espera no guarda su cambio.
 
-El costo es que las escrituras de una misma organización se hacen de a una. Las lecturas no esperan.
+Bloquear siempre la organización entera obligaría a todos a escribir de a uno. Por eso los bloqueos van por niveles, en un orden fijo: organización, proyecto, equipo, tarea y comentario. El nivel que cambia se bloquea en exclusiva y los de arriba en modo compartido. Dos personas editan tareas distintas a la vez, pero archivar el proyecto espera a las dos. Las lecturas no esperan. Ver [ADR-0006](docs/architecture/adr/0006-bloqueos-por-niveles.md).
 
 ### Límites entre módulos
 
@@ -42,7 +42,7 @@ Un monolito modular se degrada si cualquier archivo puede importar cualquier otr
 
 `npm run lint:boundaries` lo verifica con 19 reglas de dependency-cruiser. Falla si un cambio importa archivos internos de otro módulo, crea un ciclo o usa un módulo fuera del mapa de dependencias. También controla que el código común no dependa de los módulos y que las reglas de dominio no dependan del framework ni de la base. Un segundo comando, `npm run test:boundaries`, comprueba con ejemplos que cada regla detecte lo que debe. El workflow de CI incluye ambos.
 
-Por ahora existen los módulos `identity`, `organizations` y `activity`; las reglas ya contemplan los demás. La propiedad de las tablas no entra en este control. Ver la [especificación](docs/plan/tareas/T03-limites-modulos.md).
+Faltan los módulos `offboarding` y `dashboard`, que las reglas ya contemplan. La propiedad de las tablas no entra en este control. Ver la [especificación](docs/plan/tareas/T03-limites-modulos.md).
 
 ### Baja transaccional de un miembro
 
@@ -54,7 +54,7 @@ Eliminar la propia cuenta reutiliza ese proceso en todas las organizaciones de l
 
 ## Arquitectura
 
-ProjectHub se diseñó como una sola aplicación con una sola base de datos, dividida en módulos por área del negocio. La flecha significa "usa a":
+ProjectHub es una sola aplicación con una sola base de datos, dividida en módulos por área del negocio. La flecha significa "usa a":
 
 ```mermaid
 flowchart TD
@@ -83,7 +83,7 @@ Las responsabilidades de cada módulo, su estructura interna y el recorrido de a
 
 ## Modelo de datos
 
-Este es el núcleo del modelo diseñado; de estas tablas, por ahora están creadas `users`, `organizations` y `organization_memberships`. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan personas con equipos y proyectos, y equipos con proyectos.
+Este es el núcleo del modelo. El diagrama omite las invitaciones, las sesiones, la recuperación de contraseña, los comentarios, la actividad y las tablas que vinculan equipos con personas y con proyectos.
 
 ```mermaid
 erDiagram
@@ -93,10 +93,12 @@ erDiagram
     organizations ||--o{ projects : posee
     projects ||--o{ tasks : contiene
     tasks ||--o{ task_assignments : tiene
-    organization_memberships ||--o{ task_assignments : recibe
+    projects ||--o{ project_memberships : tiene
+    organization_memberships ||--o{ project_memberships : participa
+    project_memberships ||--o{ task_assignments : recibe
 ```
 
-Las tareas se asignan a una membresía y no directamente a un usuario. Así, la base garantiza que la persona asignada tiene una membresía en esa organización; que esté activa lo valida la aplicación.
+Las tareas se asignan a una participación en el proyecto y no directamente a un usuario. Así, la base garantiza que la persona asignada participa en ese proyecto y tiene una membresía en la organización; que esté activa y que su rol admita tareas lo valida la aplicación.
 
 El modelo completo, con columnas, restricciones e índices, está en el [ERD y diccionario de datos](docs/database/erd.md).
 
@@ -199,7 +201,7 @@ Abrí estas direcciones en el navegador:
 | <http://localhost:3000/docs> | Documentación de la API con Swagger, para probar las rutas. No se publica con `NODE_ENV=production` |
 | <http://localhost:8025> | Mailpit: los correos que envía la API en desarrollo, que no salen a internet |
 
-Fuera del navegador, por ejemplo con `curl` o Postman, los `POST`, `PATCH` y `DELETE` deben enviar la cabecera `Origin` con el valor de `APP_URL`. Sin ella, la API responde `403` ([ADR-0005](docs/architecture/adr/0005-sesion.md)).
+Fuera del navegador, por ejemplo con `curl` o Postman, los `POST`, `PUT`, `PATCH` y `DELETE` deben enviar la cabecera `Origin` con el valor de `APP_URL`. Sin ella, la API responde `403` ([ADR-0005](docs/architecture/adr/0005-sesion.md)). Los que llevan cuerpo deben usar `Content-Type: application/json`; con otro tipo, la respuesta es `415`.
 
 ### Probar el recorrido
 
@@ -212,7 +214,10 @@ Desde <http://localhost:3000/docs>:
 5. Creá una organización con `POST /organizations` y copiá su `id`. Quedás como Owner.
 6. Invitá a otra dirección con `POST /organizations/{organizationId}/invitations` y el rol `MEMBER`. En Mailpit, copiá del enlace lo que sigue a `#token=`. Dura 7 días.
 7. Mirá la invitación con `POST /invitations/preview`. Después creá una cuenta con el email invitado, lo que reemplaza tu sesión en el navegador, y aceptá con `POST /invitations/accept`.
-8. `GET /organizations` muestra la organización con tu rol nuevo. Si volvés a entrar como Owner, `GET /organizations/{organizationId}/activity` cuenta lo que pasó.
+8. `GET /organizations` muestra la organización con tu rol nuevo. Copiá tu `id` de `GET /me` y volvé a entrar como Owner.
+9. Creá un proyecto con `POST /organizations/{organizationId}/projects`. Nace privado: la otra persona todavía no lo ve. Agregala con `PUT .../projects/{projectId}/members/{userId}` y el rol `CONTRIBUTOR`.
+10. Creá una tarea con `POST .../projects/{projectId}/tasks`, asignásela con `PUT .../tasks/{taskId}/assignees/{userId}` y comentala con `POST .../tasks/{taskId}/comments`.
+11. Cambiá su estado con `PATCH .../tasks/{taskId}` y mirá el tablero en `GET .../tasks/board`. `GET .../projects/{projectId}/activity` cuenta lo que pasó en el proyecto.
 
 ### Detener
 
@@ -276,7 +281,7 @@ docker run --rm --network projecthub_default -e DATABASE_URL=postgresql://projec
 | 0. Base | Esqueleto de la API, conexión a la base, límites entre módulos, Docker y CI | Terminada |
 | 1. Identidad | Registro, sesión, recuperación de contraseña y perfil | Terminada |
 | 2. Organizaciones | Actividad, invitaciones, roles y tests de aislamiento | Terminada |
-| 3. Trabajo | Equipos, proyectos y tareas, con tests de sus permisos | Pendiente |
+| 3. Trabajo | Equipos, proyectos y tareas, con tests de sus permisos | Terminada |
 | 4. Cierre funcional | Baja transaccional, eliminación de cuenta, resumen y tests del resto de los permisos | Pendiente |
 | 5. Portfolio | Despliegue, diagramas C4 y demo | Pendiente |
 

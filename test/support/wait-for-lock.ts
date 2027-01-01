@@ -5,6 +5,11 @@ import { vi } from 'vitest';
 /** For `sendWhileHolding()`: every write in an organization waits for it. */
 export const LOCK_ORGANIZATIONS = 'SELECT 1 FROM "organizations" FOR UPDATE';
 
+/** Every write in a project, or in its tasks and comments, waits for it. */
+export const LOCK_PROJECTS = 'SELECT 1 FROM "projects" FOR UPDATE';
+/** Every write in a task that exists, or in its comments, waits for it. */
+export const LOCK_TASKS = 'SELECT 1 FROM "tasks" FOR UPDATE';
+
 /** Resolves when `count` connections are waiting for locks held by others. */
 export async function waitForLock(
   dataSource: DataSource,

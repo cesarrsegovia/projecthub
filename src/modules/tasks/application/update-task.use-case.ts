@@ -45,7 +45,7 @@ export class UpdateTaskUseCase {
           changes[field] !== undefined && changes[field] !== task[field],
       );
       if (changedFields.length === 0) {
-        return this.people.addCreator(task, manager);
+        return this.people.addPeopleToOne(task, manager);
       }
 
       const { title, description, status, priority, dueDate } = changes;
@@ -87,7 +87,7 @@ export class UpdateTaskUseCase {
           metadata: { from: task.status, to: updated.status },
         });
       }
-      return this.people.addCreator(updated, manager);
+      return this.people.addPeopleToOne(updated, manager);
     });
   }
 }

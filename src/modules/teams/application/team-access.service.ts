@@ -1,17 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
-import {
-  OrganizationAccessService,
-  type OrganizationLockMode,
-} from '../../organizations/index.js';
+import type { LockMode } from '../../../common/database/index.js';
+import { OrganizationAccessService } from '../../organizations/index.js';
 import { TeamsRepository } from '../persistence/teams.repository.js';
 import { MANAGE_TEAMS_ROLES } from './manage-teams.roles.js';
 import {
   teamArchivedException,
   teamNotFoundException,
 } from './team.exceptions.js';
-import type { TeamLockMode, TeamView } from './teams.types.js';
+import type { TeamView } from './teams.types.js';
 
 /** Finds a team, to read it or to change it. */
 @Injectable()
@@ -54,7 +52,7 @@ export class TeamAccessService {
       organizationLock = 'shared',
     }: {
       readonly allowArchived?: boolean;
-      readonly organizationLock?: OrganizationLockMode;
+      readonly organizationLock?: LockMode;
     } = {},
   ): Promise<TeamView> {
     await this.access.lock(manager, organizationId, userId, {
@@ -81,7 +79,7 @@ export class TeamAccessService {
     manager: EntityManager,
     organizationId: string,
     teamId: string,
-    mode: TeamLockMode,
+    mode: LockMode,
   ): Promise<TeamView> {
     if (isUUID(teamId, 'loose')) {
       await this.teams.lock(manager, organizationId, teamId, mode);

@@ -38,6 +38,7 @@ import { ListProjectTeamsUseCase } from '../application/teams/list-project-teams
 import { RemoveProjectTeamUseCase } from '../application/teams/remove-project-team.use-case.js';
 import {
   INSUFFICIENT_PROJECT_ROLE,
+  PROJECT_ARCHIVED,
   PROJECT_NOT_FOUND,
 } from './api-descriptions.js';
 import { AuthorizeProject } from './authorize-project.decorator.js';
@@ -131,9 +132,7 @@ export class ProjectTeamsController {
   @ApiNotFoundResponse({
     description: `${PROJECT_NOT_FOUND}. Also if the team does not exist, or is not associated`,
   })
-  @ApiConflictResponse({
-    description: 'The organization or the project is archived',
-  })
+  @ApiConflictResponse({ description: PROJECT_ARCHIVED })
   remove(
     @CurrentOrganization() { organizationId }: OrganizationContext,
     @CurrentProject() { id }: AccessibleProject,

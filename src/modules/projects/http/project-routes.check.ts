@@ -1,24 +1,19 @@
+import { Injectable, RequestMethod, type OnModuleInit } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import {
-  Injectable,
-  RequestMethod,
-  type OnModuleInit,
-  type Type,
-} from '@nestjs/common';
-import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
-import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
-import { ORGANIZATION_ID_PARAM } from '../../../common/access/index.js';
+  DeclaredRoutesService,
+  hasPathParameter,
+  ORGANIZATION_ID_PARAM,
+  type DeclaredRoute,
+} from '../../../common/access/index.js';
 import type { ProjectAction } from '../domain/project-access.js';
 import { PROJECT_ACTION_KEY, PROJECT_ID_PARAM } from './project.guard.js';
 
-const HAS_ORGANIZATION_ID = new RegExp(`:${ORGANIZATION_ID_PARAM}(?!\\w)`);
-const HAS_PROJECT_ID = new RegExp(`:${PROJECT_ID_PARAM}(?!\\w)`);
 const READ_METHODS: readonly RequestMethod[] = [
   RequestMethod.GET,
   RequestMethod.HEAD,
   RequestMethod.OPTIONS,
 ];
-
-type Handler = (...args: unknown[]) => unknown;
 
 /**
  * The application does not start if a route of any module has `:projectId` and
@@ -31,57 +26,38 @@ type Handler = (...args: unknown[]) => unknown;
 @Injectable()
 export class ProjectRoutesCheck implements OnModuleInit {
   constructor(
-    private readonly discovery: DiscoveryService,
-    private readonly scanner: MetadataScanner,
+    private readonly routes: DeclaredRoutesService,
     private readonly reflector: Reflector,
   ) {}
 
   onModuleInit(): void {
-    for (const { metatype } of this.discovery.getControllers()) {
-      if (typeof metatype === 'function') {
-        this.checkController(metatype as Type);
-      }
-    }
-  }
-
-  private checkController(controller: Type): void {
-    const prototype = controller.prototype as Record<string, Handler>;
-    for (const name of this.scanner.getAllMethodNames(prototype)) {
-      const handler = prototype[name];
-      const problem =
-        handler === undefined
-          ? undefined
-          : this.findProblem(controller, handler);
+    for (const route of this.routes.list()) {
+      const problem = this.findProblem(route);
       if (problem !== undefined) {
-        throw new Error(`${controller.name}.${name} ${problem}`);
+        throw new Error(`${route.name} ${problem}`);
       }
     }
   }
 
-  private findProblem(controller: Type, handler: Handler): string | undefined {
-    const method = this.reflector.get<RequestMethod | undefined>(
-      METHOD_METADATA,
-      handler,
-    );
-    if (method === undefined) {
-      // Not a route.
-      return undefined;
-    }
-    const paths = this.readPaths(controller).flatMap((prefix) =>
-      this.readPaths(handler).map((path) => `${prefix}/${path}`),
-    );
+  private findProblem({
+    handler,
+    method,
+    paths,
+  }: DeclaredRoute): string | undefined {
     const action = this.reflector.get<ProjectAction | undefined>(
       PROJECT_ACTION_KEY,
       handler,
     );
     if (action === undefined) {
-      return paths.some((path) => HAS_PROJECT_ID.test(path))
+      return paths.some((path) => hasPathParameter(path, PROJECT_ID_PARAM))
         ? `has :${PROJECT_ID_PARAM}, but no @AuthorizeProject()`
         : undefined;
     }
     if (
       !paths.every(
-        (path) => HAS_ORGANIZATION_ID.test(path) && HAS_PROJECT_ID.test(path),
+        (path) =>
+          hasPathParameter(path, ORGANIZATION_ID_PARAM) &&
+          hasPathParameter(path, PROJECT_ID_PARAM),
       )
     ) {
       return `has @AuthorizeProject(), but its route has no :${ORGANIZATION_ID_PARAM} or no :${PROJECT_ID_PARAM}`;
@@ -90,15 +66,5 @@ export class ProjectRoutesCheck implements OnModuleInit {
       return 'writes, but only asks for project.view';
     }
     return undefined;
-  }
-
-  /** `@Get(['a', 'b'])` declares several paths. */
-  private readPaths(target: Type | Handler): string[] {
-    return [
-      this.reflector.get<string | string[] | undefined>(
-        PATH_METADATA,
-        target,
-      ) ?? '',
-    ].flat();
   }
 }
