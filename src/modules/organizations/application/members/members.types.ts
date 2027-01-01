@@ -7,8 +7,11 @@ export interface Membership {
   readonly joinedAt: Date;
 }
 
-export interface Member extends Membership {
+export interface MemberProfile {
+  readonly userId: string;
   readonly firstName: string;
   readonly lastName: string;
   readonly email: string;
 }
+
+export interface Member extends Membership, MemberProfile {}

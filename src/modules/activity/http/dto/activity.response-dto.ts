@@ -10,6 +10,13 @@ export class ActivityResponseDto implements ActivityEntry {
   })
   id!: string;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  projectId!: string | null;
+
   @ApiProperty({ example: 'organization.created' })
   action!: string;
 
@@ -34,7 +41,12 @@ export class ActivityResponseDto implements ActivityEntry {
     type: 'object',
     nullable: true,
     additionalProperties: {
-      oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
+      oneOf: [
+        { type: 'string' },
+        { type: 'number' },
+        { type: 'boolean' },
+        { type: 'array', items: { type: 'string' } },
+      ],
     },
   })
   metadata!: ActivityMetadata | null;

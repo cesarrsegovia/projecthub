@@ -21,8 +21,10 @@ import {
 } from '../src/common/access/index.js';
 import { DEFAULT_APP_URL } from '../src/common/config/env.validation.js';
 import { TransactionRunner } from '../src/common/database/index.js';
-import { OrganizationAccessService } from '../src/modules/organizations/application/organization-access.service.js';
-import { OrganizationGuard } from '../src/modules/organizations/index.js';
+import {
+  OrganizationAccessService,
+  OrganizationGuard,
+} from '../src/modules/organizations/index.js';
 import { OrganizationsRepository } from '../src/modules/organizations/persistence/organizations.repository.js';
 import { captureError } from './support/capture-error.js';
 import { createTestApp } from './support/create-test-app.js';
@@ -31,6 +33,7 @@ import { listRoutesByAccess } from './support/list-routes.js';
 import {
   ORGANIZATION_ROUTES,
   WRITES_ALLOWED_WHEN_ARCHIVED,
+  type RouteIds,
 } from './support/organization-route-roles.js';
 import {
   insertMembership,
@@ -39,6 +42,7 @@ import {
   registerUser,
   type TestUser,
 } from './support/organizations.js';
+import { createSignal } from './support/signal.js';
 import { useTestEnv } from './support/test-env.js';
 import { sendWhileHolding, waitForLock } from './support/wait-for-lock.js';
 
@@ -161,17 +165,21 @@ describe('Organization access', () => {
     return app;
   }
 
-  /** `route` as `listRoutesByAccess()` names it. Its other ids do not exist. */
+  /**
+   * `route` as `listRoutesByAccess()` names it. The ids that are not in `ids`
+   * do not exist.
+   */
   function callRoute(
     route: string,
     organizationId: string,
     { token }: TestUser,
     body: object | undefined = ORGANIZATION_ROUTES[route]?.body,
+    ids: RouteIds = {},
   ): request.Test {
     const [method = '', path = ''] = route.split(' ');
     const url = path
       .replace(/:organizationId(?!\w)/, organizationId)
-      .replace(/:\w+/g, () => randomUUID());
+      .replace(/:(\w+)/g, (_match, name: string) => ids[name] ?? randomUUID());
     // An `@All()` route is named `_ALL`.
     const verb = method === '_ALL' ? 'post' : method.toLowerCase();
     const call = request(client.server)
@@ -350,6 +358,13 @@ describe('Organization access', () => {
       }
       for (const [change, status, code] of changes) {
         const id = await insertFor(route, user, role);
+        // If no connection waits for the lock, the route may need `insertIds`
+        // in `ORGANIZATION_ROUTES`.
+        const ids = await ORGANIZATION_ROUTES[route]?.insertIds?.(
+          startedApp,
+          id,
+          user.id,
+        );
         const column = change.includes('memberships')
           ? 'organization_id'
           : 'id';
@@ -357,7 +372,7 @@ describe('Organization access', () => {
           startedApp.get(DataSource),
           `SELECT 1 FROM "organizations" WHERE "id" = '${id}' FOR UPDATE`,
           [`${change} WHERE "${column}" = '${id}'`],
-          () => callRoute(route, id, user),
+          () => callRoute(route, id, user, undefined, ids),
         );
         const label = `${change}: ${response?.text ?? ''}`;
         expect(response?.status, label).toBe(status);
@@ -427,7 +442,10 @@ describe('Organization access', () => {
           await manager.query(
             `UPDATE "organization_memberships" SET "role" = 'MEMBER'`,
           );
-          await access.lock(manager, id, user.id, { roles: ['OWNER'] });
+          await access.lock(manager, id, user.id, {
+            mode: 'exclusive',
+            roles: ['OWNER'],
+          });
         }),
     );
 
@@ -443,7 +461,7 @@ describe('Organization access', () => {
     });
     const transactions = startedApp.get(TransactionRunner, { strict: false });
     const lock = (id: string) =>
-      transactions.run((manager) => repository.lock(manager, id));
+      transactions.run((manager) => repository.lock(manager, id, 'exclusive'));
 
     expect(await lock(active)).toEqual({ isArchived: false });
     expect(await lock(archived)).toEqual({ isArchived: true });
@@ -452,7 +470,7 @@ describe('Organization access', () => {
     // It answers what the one that had it locked has saved.
     const dataSource = startedApp.get(DataSource);
     const waiting = await transactions.run(async (manager) => {
-      await repository.lock(manager, active);
+      await repository.lock(manager, active, 'exclusive');
       const result = lock(active);
       await waitForLock(dataSource);
       await manager.query(
@@ -462,6 +480,179 @@ describe('Organization access', () => {
       return { result };
     });
     expect(await waiting.result).toEqual({ isArchived: true });
+  });
+
+  describe('Shared and exclusive locks', () => {
+    it('lets two shared locks coexist at the same time', async () => {
+      const startedApp = await start();
+      const ana = await registerUser(client, 'ana');
+      const eva = await registerUser(client, 'eva');
+      const id = await insertOrganization(startedApp);
+      await insertMembership(startedApp, id, ana.id, 'MEMBER');
+      await insertMembership(startedApp, id, eva.id, 'ADMIN');
+      const access = startedApp.get(OrganizationAccessService);
+      const transactions = startedApp.get(TransactionRunner);
+
+      const firstLocked = createSignal();
+      const releaseFirst = createSignal();
+
+      const firstTx = transactions.run(async (firstManager) => {
+        const org = await access.lock(firstManager, id, ana.id, {
+          mode: 'shared',
+        });
+        firstLocked.resolve();
+        await releaseFirst.promise;
+        return org;
+      });
+
+      await firstLocked.promise;
+
+      // Second shared lock succeeds while the first transaction still holds its shared lock.
+      const secondOrg = await transactions.run((secondManager) =>
+        access.lock(secondManager, id, eva.id, { mode: 'shared' }),
+      );
+      expect(secondOrg).toMatchObject({ id, role: 'ADMIN' });
+
+      releaseFirst.resolve();
+      expect(await firstTx).toMatchObject({ id, role: 'MEMBER' });
+    });
+
+    it('makes an exclusive lock wait for a shared lock and vice versa', async () => {
+      const startedApp = await start();
+      const ana = await registerUser(client, 'ana');
+      const eva = await registerUser(client, 'eva');
+      const id = await insertOrganization(startedApp);
+      await insertMembership(startedApp, id, ana.id, 'OWNER');
+      await insertMembership(startedApp, id, eva.id, 'MEMBER');
+      const access = startedApp.get(OrganizationAccessService);
+      const transactions = startedApp.get(TransactionRunner);
+      const dataSource = startedApp.get(DataSource);
+
+      // 1. Exclusive waits for shared.
+      const sharedAcquired = createSignal();
+      const releaseShared = createSignal();
+      let exclusiveFinished = false;
+
+      const sharedHolder = transactions.run(async (manager) => {
+        await access.lock(manager, id, eva.id, { mode: 'shared' });
+        sharedAcquired.resolve();
+        await releaseShared.promise;
+      });
+      await sharedAcquired.promise;
+
+      const waitingExclusive = transactions
+        .run((manager) =>
+          access.lock(manager, id, ana.id, { mode: 'exclusive' }),
+        )
+        .then((org) => {
+          exclusiveFinished = true;
+          return org;
+        });
+
+      await waitForLock(dataSource, 1);
+      expect(exclusiveFinished).toBe(false);
+
+      releaseShared.resolve();
+      await sharedHolder;
+      expect(await waitingExclusive).toMatchObject({ id, role: 'OWNER' });
+      expect(exclusiveFinished).toBe(true);
+
+      // 2. Shared waits for exclusive.
+      const exclusiveAcquired = createSignal();
+      const releaseExclusive = createSignal();
+      let sharedFinished = false;
+
+      const exclusiveHolder = transactions.run(async (manager) => {
+        await access.lock(manager, id, ana.id, { mode: 'exclusive' });
+        exclusiveAcquired.resolve();
+        await releaseExclusive.promise;
+      });
+      await exclusiveAcquired.promise;
+
+      const waitingShared = transactions
+        .run((manager) => access.lock(manager, id, eva.id, { mode: 'shared' }))
+        .then((org) => {
+          sharedFinished = true;
+          return org;
+        });
+
+      await waitForLock(dataSource, 1);
+      expect(sharedFinished).toBe(false);
+
+      releaseExclusive.resolve();
+      await exclusiveHolder;
+      expect(await waitingShared).toMatchObject({ id, role: 'MEMBER' });
+      expect(sharedFinished).toBe(true);
+    });
+
+    it.each([
+      [
+        'the membership is revoked',
+        `UPDATE "organization_memberships" SET "status" = 'REVOKED', "revoked_at" = now()`,
+        404,
+        'ORGANIZATION_NOT_FOUND',
+      ],
+      [
+        'the required role is lost',
+        `UPDATE "organization_memberships" SET "role" = 'MEMBER'`,
+        403,
+        'INSUFFICIENT_ROLE',
+      ],
+      [
+        'the organization is archived',
+        `UPDATE "organizations" SET "archived_at" = clock_timestamp()`,
+        409,
+        'ORGANIZATION_ARCHIVED',
+      ],
+    ] as const)(
+      'rejects a shared lock if, while waiting for it, %s',
+      async (_scenario, changeSql, expectedStatus, expectedCode) => {
+        const startedApp = await start();
+        const ana = await registerUser(client, 'ana');
+        const id = await insertOrganization(startedApp);
+        await insertMembership(startedApp, id, ana.id, 'ADMIN');
+        const access = startedApp.get(OrganizationAccessService);
+        const transactions = startedApp.get(TransactionRunner);
+        const dataSource = startedApp.get(DataSource);
+
+        const holder = dataSource.createQueryRunner();
+        await holder.startTransaction();
+        try {
+          await holder.query(
+            `SELECT 1 FROM "organizations" WHERE "id" = $1 FOR UPDATE`,
+            [id],
+          );
+
+          const pendingShared = captureError(
+            transactions.run((manager) =>
+              access.lock(manager, id, ana.id, {
+                mode: 'shared',
+                roles: ['OWNER', 'ADMIN'],
+              }),
+            ),
+          );
+
+          await waitForLock(dataSource, 1);
+
+          const whereColumn = changeSql.includes('organization_memberships')
+            ? 'organization_id'
+            : 'id';
+          await holder.query(`${changeSql} WHERE "${whereColumn}" = $1`, [id]);
+          await holder.commitTransaction();
+
+          const error = await pendingShared;
+          expect(error).toMatchObject({
+            status: expectedStatus,
+            response: { code: expectedCode },
+          });
+        } finally {
+          if (holder.isTransactionActive) {
+            await holder.rollbackTransaction();
+          }
+          await holder.release();
+        }
+      },
+    );
   });
 
   it('starts if a method that is not a route has no :organizationId', async () => {

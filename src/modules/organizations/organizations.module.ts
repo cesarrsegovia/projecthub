@@ -23,6 +23,7 @@ import { ListOrganizationsUseCase } from './application/list-organizations.use-c
 import { ChangeMemberRoleUseCase } from './application/members/change-member-role.use-case.js';
 import { ListMembersUseCase } from './application/members/list-members.use-case.js';
 import { MemberProfilesService } from './application/members/member-profiles.service.js';
+import { OrganizationMembersService } from './application/members/organization-members.service.js';
 import { OrganizationAccessService } from './application/organization-access.service.js';
 import { RestoreOrganizationUseCase } from './application/restore-organization.use-case.js';
 import { UpdateOrganizationUseCase } from './application/update-organization.use-case.js';
@@ -75,6 +76,7 @@ import { OrganizationsRepository } from './persistence/organizations.repository.
     MemberProfilesService,
     OrganizationAccessService,
     OrganizationGuard,
+    OrganizationMembersService,
     OrganizationMembershipsRepository,
     OrganizationsRepository,
     PendingInvitationService,
@@ -86,6 +88,10 @@ import { OrganizationsRepository } from './persistence/organizations.repository.
     RevokeInvitationUseCase,
     UpdateOrganizationUseCase,
   ],
-  exports: [OrganizationGuard],
+  exports: [
+    OrganizationAccessService,
+    OrganizationGuard,
+    OrganizationMembersService,
+  ],
 })
 export class OrganizationsModule {}

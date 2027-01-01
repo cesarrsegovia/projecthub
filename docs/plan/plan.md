@@ -110,10 +110,46 @@ Decisiones de la fase:
 | `updated_at` | Lo actualiza un trigger |
 | `Cache-Control: no-store` | Global |
 
+## Fase 3
+
+```mermaid
+flowchart LR
+    T20[T20 Base] --> T21[T21 Equipos]
+    T20 --> T22[T22 Proyectos y acceso]
+    T21 --> T23[T23 Participantes y equipos asociados]
+    T22 --> T23
+    T22 --> T24[T24 Tareas y Kanban]
+    T23 --> T25[T25 Asignaciones]
+    T24 --> T25
+    T24 --> T26[T26 Comentarios]
+    T25 --> T27[T27 Refactorización y README]
+    T26 --> T27
+```
+
+| Tarea | Implementa | Revisan | Paralelo |
+|---|---|---|---|
+| [T20](tareas/T20-base-trabajo.md) | Gemini Carbon; [correcciones](tareas/T20-correcciones.md), Sonnet 5.6, y [segunda ronda](tareas/T20-correcciones-2.md), Opus 5.6 | Neon y Sonnet 5.6 | No |
+| [T21](tareas/T21-equipos.md) | Sonnet 5.6; la empezó Gemini Neon, que se quedó sin cuota; [correcciones](tareas/T21-correcciones.md), Sonnet 5.6 | Sonnet 5.6 y Opus 5.6 | Con T22 |
+| [T22](tareas/T22-proyectos.md) | Opus 5.6 (Gemini sin cuota), también las [correcciones](tareas/T22-correcciones.md) | Sonnet 5.6 y Opus 5.6 | Con T21 |
+| [T23](tareas/T23-participantes.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T24 |
+| [T24](tareas/T24-tareas.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T23 |
+| [T25](tareas/T25-asignaciones.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T26 |
+| [T26](tareas/T26-comentarios.md) | Sonnet 5.6 | Sonnet 5.6 y Opus 5.6 | Con T25 |
+| T27 | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
+
+Decisiones de la fase:
+
+| Tema | Decisión |
+|---|---|
+| Bloqueos | Compartidos y por niveles ([ADR-0006](../architecture/adr/0006-bloqueos-por-niveles.md)) |
+| Quien sale de un proyecto o pasa a Viewer | Se le desasignan las tareas en la misma operación (RN-14) |
+| Orden del Kanban | Por prioridad y después por antigüedad. Sin orden manual |
+| Estados de una tarea | Se pasa de cualquiera a cualquiera. `completed_at` acompaña a `DONE` |
+| Ediciones simultáneas | Solo se guardan los campos enviados; en un mismo campo queda el último cambio |
+| Fuera de la fase | Restaurar tareas borradas, etiquetas, subtareas, adjuntos, menciones y búsqueda. "Mis tareas" va en la fase 4 |
+
 ### A tener en cuenta en las próximas fases
 
-- **Fase 3:** `organizations` es el modelo a seguir. `activity_logs` suma `project_id`, su FK y su índice, junto con `projects`.
-- **Fase 3:** `archived_at` y `accepted_at` usan la hora de inicio de la transacción, y `joined_at` y la actividad, la hora real. Unificar.
 - **Fase 4:** la baja revoca las invitaciones que respaldaba el miembro (RN-13), con la operación que ya existe.
 - **Fase 5:** al desplegar, dar al menos 15 segundos para detener la API; elegir el proveedor de correo y evaluar un tope de correos por destinatario. Hoy una casilla puede recibir unas 30 invitaciones por hora de una misma persona.
 - **Sin fecha:** verificar emails. Hasta entonces, quien tenga el enlace de una invitación puede crear la cuenta con ese email y aceptarla.

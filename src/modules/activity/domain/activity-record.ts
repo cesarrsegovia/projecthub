@@ -1,10 +1,12 @@
 export type ActivityAction = `${string}.${string}`;
 
-export type ActivityMetadataValue = string | number | boolean;
+export type ActivityMetadataValue =
+  string | number | boolean | readonly string[];
 
 /**
- * Simple values attached to an activity entry. Must not contain personal data,
- * because activity logs are never deleted or anonymized (ADR-0002).
+ * Simple values, or lists of texts, attached to an activity entry. Must not
+ * contain personal data, because activity logs are never deleted or anonymized
+ * (ADR-0002).
  */
 export type ActivityMetadata = Readonly<Record<string, ActivityMetadataValue>>;
 

@@ -36,7 +36,7 @@ export class PendingInvitationService {
       manager,
       organizationId,
       actorUserId,
-      { roles: MANAGE_INVITATIONS_ROLES },
+      { mode: 'exclusive', roles: MANAGE_INVITATIONS_ROLES },
     );
     const invitation = isUUID(invitationId, 'loose')
       ? await this.invitations.findRoleAndStatus(

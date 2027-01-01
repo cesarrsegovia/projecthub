@@ -8,6 +8,7 @@ export {
 export { CurrentUser } from './current-user.decorator.js';
 export {
   CurrentOrganization,
+  getOrganizationContext,
   setOrganizationContext,
   type OrganizationContext,
 } from './organization-context.js';

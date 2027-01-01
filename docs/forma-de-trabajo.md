@@ -9,6 +9,8 @@
 | Revisor 2 | Sonnet 5.6 | Revisa la tarea terminada |
 | Consulta de decisiones | Gemini Carbon | Contrasta ideas con el coordinador |
 
+**Desde el 31/12/2026 no se usa Gemini, hasta que Cesar avise.** Lo reemplazan Opus 5.6 en las tareas complejas o largas y Sonnet 5.6 en las livianas. Revisan un agente de cada uno, distintos del que implementó.
+
 ## Reglas
 
 1. Ninguna tarea empieza sin especificación: objetivo, contexto, archivos permitidos, criterios de aceptación, tests y fuera de alcance.

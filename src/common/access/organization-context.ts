@@ -19,17 +19,24 @@ export function setOrganizationContext(
 }
 
 /**
+ * For guards that run after the organization guard; handlers use
+ * `@CurrentOrganization()`. Fails if that guard has not set it.
+ */
+export function getOrganizationContext(request: object): OrganizationContext {
+  const organization = organizationContexts.get(request);
+  if (organization === undefined) {
+    throw new Error(
+      'The request has no organization context: its route has no :organizationId, or the organization guard has not run',
+    );
+  }
+  return organization;
+}
+
+/**
  * The `OrganizationContext` of the request. Only for routes with
  * `:organizationId`.
  */
 export const CurrentOrganization = createParamDecorator(
-  (_data: unknown, context): OrganizationContext => {
-    const organization = organizationContexts.get(
-      context.switchToHttp().getRequest<Request>(),
-    );
-    if (organization === undefined) {
-      throw new Error('The route has no :organizationId');
-    }
-    return organization;
-  },
+  (_data: unknown, context): OrganizationContext =>
+    getOrganizationContext(context.switchToHttp().getRequest<Request>()),
 );

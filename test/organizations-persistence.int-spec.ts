@@ -5,18 +5,19 @@ import pg from 'pg';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/app.setup.js';
-import {
-  buildDatabaseOptions,
-  migrationFiles,
-} from '../src/common/database/database.options.js';
+import { buildDatabaseOptions } from '../src/common/database/database.options.js';
 import { TransactionRunner } from '../src/common/database/index.js';
 import * as activityPublicApi from '../src/modules/activity/index.js';
 import { ActivityService } from '../src/modules/activity/index.js';
 import { ActivityLog } from '../src/modules/activity/persistence/activity-log.entity.js';
+import { ActivityLogsRepository } from '../src/modules/activity/persistence/activity-logs.repository.js';
 import * as organizationsPublicApi from '../src/modules/organizations/index.js';
 import { Invitation } from '../src/modules/organizations/persistence/invitation.entity.js';
+import { InvitationsRepository } from '../src/modules/organizations/persistence/invitations.repository.js';
 import { OrganizationMembership } from '../src/modules/organizations/persistence/organization-membership.entity.js';
+import { OrganizationMembershipsRepository } from '../src/modules/organizations/persistence/organization-memberships.repository.js';
 import { Organization } from '../src/modules/organizations/persistence/organization.entity.js';
+import { OrganizationsRepository } from '../src/modules/organizations/persistence/organizations.repository.js';
 import { captureError } from './support/capture-error.js';
 import { runMigrations } from './support/run-migrations.js';
 import { useTestEnv } from './support/test-env.js';
@@ -103,13 +104,21 @@ describe('Organizations and activity schema, constraints, triggers, migrations, 
     });
   }
 
-  it('does not export persistence entities from organizations or activity module indexes', () => {
-    expect(Object.values(organizationsPublicApi)).not.toContain(Organization);
-    expect(Object.values(organizationsPublicApi)).not.toContain(
+  it('does not export persistence entities or repositories from organizations or activity module indexes', () => {
+    for (const internal of [
+      Organization,
       OrganizationMembership,
-    );
-    expect(Object.values(organizationsPublicApi)).not.toContain(Invitation);
+      Invitation,
+      OrganizationsRepository,
+      OrganizationMembershipsRepository,
+      InvitationsRepository,
+    ]) {
+      expect(Object.values(organizationsPublicApi)).not.toContain(internal);
+    }
     expect(Object.values(activityPublicApi)).not.toContain(ActivityLog);
+    expect(Object.values(activityPublicApi)).not.toContain(
+      ActivityLogsRepository,
+    );
   });
 
   it('registers entities with expected relations, cross-module foreign keys, select:false on tokenHash, and zero schema drift', async () => {
@@ -122,7 +131,7 @@ describe('Organizations and activity schema, constraints, triggers, migrations, 
     expect(activityMeta.relations).toHaveLength(0);
     expect(
       activityMeta.columns.some((col) => col.databaseName === 'project_id'),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       activityMeta.columns.some((col) => col.databaseName === 'updated_at'),
     ).toBe(false);
@@ -561,7 +570,7 @@ describe('Organizations and activity schema, constraints, triggers, migrations, 
     });
   });
 
-  it('creates all expected indexes on the phase 2 tables without project_id index', async () => {
+  it('creates all expected indexes on the phase 2 tables including activity project_id index', async () => {
     const rows = await dataSource.query<
       Array<{ tablename: string; indexname: string }>
     >(
@@ -605,12 +614,13 @@ describe('Organizations and activity schema, constraints, triggers, migrations, 
         },
         {
           tablename: 'activity_logs',
+          indexname: 'idx_activity_logs_org_project_created_at',
+        },
+        {
+          tablename: 'activity_logs',
           indexname: 'idx_activity_logs_org_resource',
         },
       ]),
-    );
-    expect(rows.some(({ indexname }) => indexname.includes('project'))).toBe(
-      false,
     );
   });
 
@@ -871,8 +881,13 @@ describe('Organizations and activity schema, constraints, triggers, migrations, 
       const activeDs = await new DataSource({
         ...buildDatabaseOptions(tempDatabaseUrl),
         migrations: [
-          migrationFiles(
-            join(import.meta.dirname, '../src/common/database/migrations'),
+          join(
+            import.meta.dirname,
+            '../src/common/database/migrations/1798588800000-CreateIdentityTables.{ts,js}',
+          ),
+          join(
+            import.meta.dirname,
+            '../src/common/database/migrations/1798675200000-CreateOrganizationsAndActivityTables.{ts,js}',
           ),
         ],
       }).initialize();

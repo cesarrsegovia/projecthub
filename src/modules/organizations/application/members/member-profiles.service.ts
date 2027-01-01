@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
 import { UserDirectoryService } from '../../../identity/index.js';
-import type { Member, Membership } from './members.types.js';
-
-type PersonalData = Pick<Member, 'firstName' | 'lastName' | 'email'>;
+import type { Member, MemberProfile, Membership } from './members.types.js';
 
 function toMember(
   membership: Membership,
-  profile: PersonalData | undefined,
+  profile: MemberProfile | undefined,
 ): Member {
   // The foreign key does not allow it.
   if (profile === undefined) {
@@ -22,6 +21,28 @@ export class MemberProfilesService {
   constructor(private readonly users: UserDirectoryService) {}
 
   /**
+   * Personal data of `userIds`, with one query, in no particular order and also
+   * for users who are no longer members. Inside a transaction, pass its
+   * `manager`.
+   */
+  async findProfiles(
+    userIds: readonly string[],
+    manager?: EntityManager,
+  ): Promise<MemberProfile[]> {
+    const validIds = userIds.filter((id) => isUUID(id, 'loose'));
+    if (validIds.length === 0) {
+      return [];
+    }
+    const profiles = await this.users.findProfiles(validIds, manager);
+    return profiles.map(({ id, firstName, lastName, email }) => ({
+      userId: id,
+      firstName,
+      lastName,
+      email,
+    }));
+  }
+
+  /**
    * Adds the personal data, which belongs to `identity`, with one query and in
    * the same order. Inside a transaction, pass its `manager`.
    */
@@ -29,12 +50,12 @@ export class MemberProfilesService {
     memberships: readonly Membership[],
     manager?: EntityManager,
   ): Promise<Member[]> {
-    const profiles = await this.users.findProfiles(
+    const profiles = await this.findProfiles(
       memberships.map(({ userId }) => userId),
       manager,
     );
     const profilesById = new Map(
-      profiles.map((profile) => [profile.id, profile]),
+      profiles.map((profile) => [profile.userId, profile]),
     );
     return memberships.map((membership) =>
       toMember(membership, profilesById.get(membership.userId)),
@@ -46,10 +67,7 @@ export class MemberProfilesService {
     membership: Membership,
     manager?: EntityManager,
   ): Promise<Member> {
-    const [profile] = await this.users.findProfiles(
-      [membership.userId],
-      manager,
-    );
+    const [profile] = await this.findProfiles([membership.userId], manager);
     return toMember(membership, profile);
   }
 }

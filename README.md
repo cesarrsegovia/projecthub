@@ -108,6 +108,7 @@ El modelo completo, con columnas, restricciones e índices, está en el [ERD y d
 | [ADR-0003](docs/architecture/adr/0003-orm.md): TypeORM sin sincronización automática | Admite las FK compuestas, los `CHECK` y el bloqueo de filas que usa el modelo | Las consultas y algunos índices se escriben en SQL, y las migraciones se revisan a mano |
 | [ADR-0004](docs/architecture/adr/0004-control-de-acceso-global.md): control de acceso global | Un olvido en un módulo no deja una ruta expuesta | Hace falta un test que recorra las rutas y detecte las públicas no previstas |
 | [ADR-0005](docs/architecture/adr/0005-sesion.md): sesión en la base, con cookie | Cerrar una sesión tiene efecto inmediato y no hay claves de firma ni rotación | Una consulta más por request, y el frontend debe compartir dominio con la API |
+| [ADR-0006](docs/architecture/adr/0006-bloqueos-por-niveles.md): bloqueos por niveles, compartidos o exclusivos | Dos personas escriben a la vez en proyectos o equipos distintos, sin perder las garantías de permisos | Hay que respetar un orden fijo y pedir de entrada el bloqueo más fuerte que se vaya a necesitar |
 
 ## Stack
 
@@ -287,6 +288,7 @@ docker run --rm --network projecthub_default -e DATABASE_URL=postgresql://projec
   - [ADR-0003: ORM](docs/architecture/adr/0003-orm.md)
   - [ADR-0004: Control de acceso global](docs/architecture/adr/0004-control-de-acceso-global.md)
   - [ADR-0005: Sesión en la base de datos](docs/architecture/adr/0005-sesion.md)
+  - [ADR-0006: Bloqueos por niveles](docs/architecture/adr/0006-bloqueos-por-niveles.md)
 - **Dominio**
   - [Reglas de negocio](docs/domain/reglas-de-negocio.md)
   - [Matriz de permisos](docs/domain/permisos.md)

@@ -6,13 +6,15 @@ import { CodePointLength } from './code-point-length.decorator.js';
 import { IsPlainText } from './plain-text.decorator.js';
 import { IsWellFormedString } from './well-formed-string.decorator.js';
 
-const DISPLAY_NAME_MAX_LENGTH = 100;
+const DEFAULT_MAX_LENGTH = 100;
 // Unicode counts as letters some fillers that are not visible, like U+3164.
 const VISIBLE_LETTER_OR_NUMBER_PATTERN =
   /(?!\p{Default_Ignorable_Code_Point})[\p{L}\p{N}]/u;
 
 interface DisplayNameFieldOptions {
   readonly optional?: boolean;
+  /** In code points. 100 by default. */
+  readonly maxLength?: number;
 }
 
 /**
@@ -22,12 +24,15 @@ interface DisplayNameFieldOptions {
  */
 export function DisplayNameField(
   example: string,
-  { optional = false }: DisplayNameFieldOptions = {},
+  {
+    optional = false,
+    maxLength = DEFAULT_MAX_LENGTH,
+  }: DisplayNameFieldOptions = {},
 ): PropertyDecorator {
   return applyDecorators(
     ApiProperty({
       minLength: 1,
-      maxLength: DISPLAY_NAME_MAX_LENGTH,
+      maxLength,
       example,
       required: !optional,
     }),
@@ -37,7 +42,7 @@ export function DisplayNameField(
     Transform(({ value }: { value: unknown }) =>
       typeof value === 'string' ? value.trim() : value,
     ),
-    CodePointLength(1, DISPLAY_NAME_MAX_LENGTH),
+    CodePointLength(1, maxLength),
     IsWellFormedString(),
     IsPlainText(),
     Matches(VISIBLE_LETTER_OR_NUMBER_PATTERN, {

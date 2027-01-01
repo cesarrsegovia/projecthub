@@ -43,6 +43,12 @@ flowchart TD
 
 `offboarding` existe porque una baja modifica datos de cuatro módulos, y registra la actividad, en una sola transacción. Si la hiciera `organizations`, tendría que depender de `teams`, `projects` y `tasks`, y habría un ciclo.
 
+### Quitar a un participante que tiene tareas
+
+Quitar a alguien de un proyecto, o pasarlo a Viewer, también borra sus asignaciones (RN-14), que son de `tasks`. Como `tasks` ya depende de `projects`, la dependencia se invierte: `projects` publica un punto de extensión y `tasks` registra en él, al arrancar, quién borra las asignaciones. `projects` lo llama dentro de su transacción, sin saber de tareas. Si nadie se registrara, la FK de `task_assignments` impediría la salida en vez de dejar datos sueltos.
+
+En `offboarding` no hace falta: está por encima de los dos y los llama en orden.
+
 ## Reglas de los límites
 
 1. Cada tabla tiene un solo módulo dueño. Los demás no la consultan: usan el servicio público del dueño.

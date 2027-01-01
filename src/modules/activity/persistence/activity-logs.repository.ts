@@ -33,6 +33,7 @@ export class ActivityLogsRepository {
     >(
       `SELECT
          a."id",
+         a."project_id" AS "projectId",
          a."action",
          a."resource_type" AS "resourceType",
          a."resource_id" AS "resourceId",
@@ -60,6 +61,7 @@ export class ActivityLogsRepository {
     await manager.query(
       `INSERT INTO "activity_logs" (
          "organization_id",
+         "project_id",
          "actor_user_id",
          "action",
          "resource_type",
@@ -67,9 +69,10 @@ export class ActivityLogsRepository {
          "metadata",
          "created_at"
        )
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, clock_timestamp())`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, clock_timestamp())`,
       [
         entry.organizationId,
+        entry.projectId ?? null,
         entry.actorUserId,
         entry.action,
         entry.resourceType,

@@ -348,7 +348,7 @@ describe('Organizations', () => {
       manager: EntityManager,
       action: ActivityAction,
     ): Promise<void> => {
-      await repository.lock(manager, id);
+      await repository.lock(manager, id, 'exclusive');
       await activity.record(manager, {
         organizationId: id,
         actorUserId: ana.id,
@@ -367,6 +367,28 @@ describe('Organizations', () => {
     expect(
       (await readActivity(dataSource)).map(({ action }) => action),
     ).toEqual(['test.earlier', 'test.later']);
+  });
+
+  it('dates archived_at by when it is archived, not by when its transaction began', async () => {
+    const firstId = await insertOrganizationFor(app, ana, 'OWNER', {
+      name: 'First',
+    });
+    const secondId = await insertOrganizationFor(app, ana, 'OWNER', {
+      name: 'Second',
+    });
+    const repository = app.get(OrganizationsRepository, { strict: false });
+    const transactions = app.get(TransactionRunner, { strict: false });
+
+    const dates = await transactions.run(async (outer) => {
+      await outer.query('SELECT now()');
+      const earlier = await transactions.run((inner) =>
+        repository.archive(inner, secondId),
+      );
+      const later = await repository.archive(outer, firstId);
+      return { earlier, later };
+    });
+
+    expect(dates.later.getTime()).toBeGreaterThan(dates.earlier.getTime());
   });
 
   describe('Listing', () => {

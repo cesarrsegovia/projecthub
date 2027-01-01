@@ -32,6 +32,11 @@ class OptionalNameDto {
   name?: string;
 }
 
+class TitleDto {
+  @DisplayNameField('Write the docs', { maxLength: 200 })
+  title!: string;
+}
+
 const pipe = createValidationPipe();
 
 async function transform<T>(
@@ -101,10 +106,9 @@ describe('Shared validation decorators', () => {
       'abcdef',
       '😀😁😂🤣😃😄',
       'a' + '\uFE0F'.repeat(5),
-      'ab\0c',
       123,
       null,
-    ])('rejects invalid length, null byte or non-string: %j', async (label) => {
+    ])('rejects invalid length or non-string: %j', async (label) => {
       const constraints = await expectInvalidField(
         CodePointsDto,
         { label },
@@ -114,6 +118,15 @@ describe('Shared validation decorators', () => {
         'label must have between 2 and 5 characters',
       );
     });
+
+    it.each(['ab\0c', '\0', 'abcdef\0'])(
+      'rejects %j for its null character, not for its length',
+      async (label) => {
+        expect(
+          await expectInvalidField(CodePointsDto, { label }, 'label'),
+        ).toEqual(['label must not have null characters']);
+      },
+    );
   });
 
   describe('EmailField', () => {
@@ -210,6 +223,31 @@ describe('Shared validation decorators', () => {
       ).toEqual([
         'name must not have control characters, line breaks or text direction marks',
       ]);
+    });
+
+    it('rejects null characters and malformed text with their own message', async () => {
+      const messages = await expectInvalidField(
+        RequiredNameDto,
+        { name: 'Acme\0' },
+        'name',
+      );
+      expect(messages).toContain('name must not have null characters');
+      expect(messages.join()).not.toContain('between');
+      expect(
+        await expectInvalidField(
+          RequiredNameDto,
+          { name: 'Acme\uD800' },
+          'name',
+        ),
+      ).toEqual(['name must be a string of well-formed text']);
+    });
+
+    it('accepts another maximum', async () => {
+      const title = '😀a'.repeat(100);
+      await expect(transform(TitleDto, { title })).resolves.toEqual({ title });
+      expect(
+        await expectInvalidField(TitleDto, { title: `${title}a` }, 'title'),
+      ).toEqual(['title must have between 1 and 200 characters']);
     });
 
     it('supports optional display names while still rejecting null and overly long values', async () => {

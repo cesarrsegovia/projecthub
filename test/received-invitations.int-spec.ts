@@ -20,6 +20,7 @@ import {
   hashSecretToken,
 } from '../src/common/tokens/index.js';
 import { ActivityService } from '../src/modules/activity/index.js';
+import { InvitationsRepository } from '../src/modules/organizations/persistence/invitations.repository.js';
 import { OrganizationMembershipsRepository } from '../src/modules/organizations/persistence/organization-memberships.repository.js';
 import { readActivity } from './support/activity.js';
 import { readApiDocument } from './support/api-document.js';
@@ -351,6 +352,31 @@ describe('Received invitations', () => {
         [ana.id],
       );
       expect(joinedInOrder).toEqual([{ id: leo.id }, { id: eva.id }]);
+    });
+
+    it('dates accepted_at by when it is accepted, not by when its transaction began', async () => {
+      const firstInv = await insertInvitation({ to: 'first@example.com' });
+      const secondInv = await insertInvitation({ to: 'second@example.com' });
+      const transactions = app.get(TransactionRunner, { strict: false });
+      const invitations = app.get(InvitationsRepository, { strict: false });
+
+      await transactions.run(async (outer) => {
+        await outer.query('SELECT now()');
+        await transactions.run((inner) =>
+          invitations.accept(inner, organizationId, secondInv.id),
+        );
+        await invitations.accept(outer, organizationId, firstInv.id);
+      });
+
+      const acceptedInOrder = await dataSource.query<Array<{ id: string }>>(
+        `SELECT "id" FROM "invitations"
+         WHERE "status" = 'ACCEPTED'
+         ORDER BY "accepted_at" ASC`,
+      );
+      expect(acceptedInOrder).toEqual([
+        { id: secondInv.id },
+        { id: firstInv.id },
+      ]);
     });
 
     it('joins only that organization', async () => {

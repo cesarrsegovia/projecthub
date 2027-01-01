@@ -25,10 +25,11 @@ describe('ActivityService', () => {
 
     const validInput = {
       organizationId: '00000000-0000-4000-8000-000000000001',
+      projectId: '00000000-0000-4000-8000-000000000003',
       actorUserId: '00000000-0000-4000-8000-000000000002',
-      action: 'organization.created' as const,
-      resourceType: 'organization',
-      resourceId: '00000000-0000-4000-8000-000000000001',
+      action: 'project.created' as const,
+      resourceType: 'project',
+      resourceId: '00000000-0000-4000-8000-000000000003',
       metadata: { source: 'api' },
     };
     await service.record(manager, validInput);

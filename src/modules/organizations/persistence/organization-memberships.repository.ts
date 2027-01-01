@@ -84,19 +84,35 @@ export class OrganizationMembershipsRepository {
     return pagination.toPage(rows);
   }
 
+  /**
+   * Active memberships of `organizationId` among `userIds`, in no particular
+   * order. Inside a transaction, pass its `manager`.
+   */
+  async findActiveByUsers(
+    organizationId: string,
+    userIds: readonly string[],
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<Membership[]> {
+    return executor.query<Membership[]>(
+      `SELECT ${MEMBERSHIP_COLUMNS}
+       FROM "organization_memberships" m
+       WHERE m."organization_id" = $1
+         AND m."user_id" = ANY($2::uuid[])
+         AND m."status" = 'ACTIVE'`,
+      [organizationId, userIds],
+    );
+  }
+
   /** To change it, the caller must have locked the organization. */
   async findActive(
     manager: EntityManager,
     organizationId: string,
     userId: string,
   ): Promise<Membership | undefined> {
-    const [membership] = await manager.query<Membership[]>(
-      `SELECT ${MEMBERSHIP_COLUMNS}
-       FROM "organization_memberships" m
-       WHERE m."organization_id" = $1
-         AND m."user_id" = $2
-         AND m."status" = 'ACTIVE'`,
-      [organizationId, userId],
+    const [membership] = await this.findActiveByUsers(
+      organizationId,
+      [userId],
+      manager,
     );
     return membership;
   }

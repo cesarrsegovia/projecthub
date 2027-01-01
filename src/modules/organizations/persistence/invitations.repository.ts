@@ -194,7 +194,7 @@ export class InvitationsRepository {
     invitationId: string,
   ): Promise<void> {
     await manager.query(
-      `UPDATE "invitations" SET "status" = 'ACCEPTED', "accepted_at" = now()
+      `UPDATE "invitations" SET "status" = 'ACCEPTED', "accepted_at" = clock_timestamp()
        WHERE "organization_id" = $1 AND "id" = $2`,
       [organizationId, invitationId],
     );

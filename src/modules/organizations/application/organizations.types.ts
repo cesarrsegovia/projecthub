@@ -1,5 +1,7 @@
 import type { OrganizationRole } from '../../../common/access/index.js';
 
+export type OrganizationLockMode = 'exclusive' | 'shared';
+
 /** An organization as one of its active members sees it. */
 export interface MemberOrganization {
   readonly id: string;

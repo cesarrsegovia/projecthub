@@ -46,7 +46,7 @@ export class CreateInvitationUseCase {
         manager,
         organizationId,
         actorUserId,
-        { roles: MANAGE_INVITATIONS_ROLES },
+        { mode: 'exclusive', roles: MANAGE_INVITATIONS_ROLES },
       );
       if (!canManageRole(actorRole, role)) {
         throw insufficientRoleException();

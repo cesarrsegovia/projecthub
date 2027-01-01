@@ -49,7 +49,7 @@ export class ChangeMemberRoleUseCase {
         manager,
         organizationId,
         actorUserId,
-        { roles: CHANGE_MEMBER_ROLE_ROLES },
+        { mode: 'exclusive', roles: CHANGE_MEMBER_ROLE_ROLES },
       );
       const membership = isUUID(userId, 'loose')
         ? await this.memberships.findActive(manager, organizationId, userId)

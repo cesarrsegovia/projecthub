@@ -291,4 +291,41 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 
 <!-- insertar: Fase 2 -->
 
+### Fase 3: Trabajo
+
+#### T20 — Base de equipos, proyectos y tareas
+
+2026-12-31 · Gemini Carbon; correcciones: Sonnet 5.6 y Opus 5.6
+
+- Migración reversible de `teams`, `team_memberships`, `projects`, `project_memberships`, `project_teams`, `tasks`, `task_assignments` y `task_comments`, más `project_id` con clave foránea compuesta e índice parcial en `activity_logs` sin perder filas existentes, con todas las restricciones `CHECK`, `UNIQUE`, claves foráneas compuestas `ON DELETE RESTRICT`, índices y triggers `set_updated_at()` del ERD, sincronizada sin diferencias con las entidades de `teams`, `projects`, `tasks` y `activity` registradas en `AppModule`.
+- En `teams`, `projects`, `tasks` y `task_comments`, la base pone `created_at` y `updated_at` con la hora de la sentencia: es posterior a la espera de los bloqueos, y las dos coinciden mientras el registro no se modifique. El trigger `set_updated_at()` también usa esa hora, así que cambia para las tablas anteriores que lo comparten; revertir la migración lo deja como estaba.
+- El parser de `pg` conserva las columnas `DATE` (y `DATE[]`) como texto `YYYY-MM-DD` en vez de construir un `Date` en la zona horaria del servidor, evitando desplazamientos de día al leer `start_date` y `due_date`.
+- `OrganizationAccessService.lock()` exige de forma explícita el modo `'exclusive'` (`FOR UPDATE`) o `'shared'` (`FOR SHARE`) según la jerarquía de bloqueos del ADR-0006 y se exporta en el índice público de `organizations` junto con `OrganizationMembersService`, de solo lectura, que consulta membresías `ACTIVE` por organización y perfiles de autores en una sola sentencia reutilizando las consultas existentes; `archived_at` de organizaciones y `accepted_at` de invitaciones pasan a fecharse con `clock_timestamp()`.
+- `ActivityService.record()` acepta `projectId` opcional y `GET /organizations/:organizationId/activity` devuelve `projectId` (`null` cuando no aplica) en cada elemento y en Swagger.
+- Tras la revisión, `organizations` exporta además los tipos `Membership`, `MemberProfile`, `MemberOrganization` y `OrganizationLockMode` para que otros módulos puedan nombrarlos, y los tests comprueban qué restricción rechaza cada asignación, incluida la de una persona de otra organización; sin cambios de comportamiento.
+- Limitación conocida: los casos de uso, rutas HTTP y políticas de permisos de equipos, proyectos y tareas, así como la consulta de actividad por proyecto y el punto de extensión para borrar asignaciones al quitar participantes, corresponden a las tareas siguientes de la fase 3.
+
+#### T21 — Equipos
+
+2026-12-31 · Sonnet 5.6, sobre un comienzo de otro agente
+
+- Se pueden crear, listar, ver, editar, archivar y restaurar equipos, y agregar, marcar como responsable, listar y quitar integrantes. Cada cambio y su registro de actividad se guardan en la misma transacción; lo que no cambia nada no registra nada.
+- Los cambios bloquean la organización en modo compartido y el equipo en exclusivo, así que dos equipos se modifican sin esperarse. Un `PATCH` que trae `name` bloquea la organización en exclusivo: sin eso, dos equipos que intercambian sus nombres se interbloquean. El nombre repetido lo decide el índice único, también entre transacciones simultáneas.
+- El listado de integrantes muestra solo miembros activos, con un número fijo de consultas: el filtro se aplica antes de paginar para que no queden páginas cortas.
+- `team.updated` guarda en `metadata.fields` la lista de campos cambiados, como `project.updated`. `created_at`, `archived_at` y `joined_at` son posteriores a la espera de los bloqueos.
+- La fila de quien dejó la organización se conserva y no se muestra, pero Owner y Admin pueden quitarla con `DELETE`.
+
+#### T22 — Proyectos y política de acceso
+
+2026-12-31 · Opus 5.6
+
+- Owner, Admin y Project Manager crean proyectos y quedan como Lead. Se pueden listar, ver, editar, archivar y restaurar según la matriz de permisos. El listado muestra solo los proyectos que la persona puede abrir, y ni la cantidad ni las páginas revelan que hay otros. Un proyecto se fecha cuando se guarda, no cuando empezó a esperar un bloqueo.
+- Un solo servicio decide el acceso, para leer y para escribir, y nombra cada acción de la matriz, también las de participantes, tareas y comentarios que llegan después. Al escribir bloquea la organización y después el proyecto, en exclusivo o compartido según la acción, y vuelve a comprobar todo: a quien pierde el acceso, o cuyo proyecto se archiva, mientras espera no se le guarda nada.
+- Toda ruta con `:projectId`, de cualquier módulo, declara qué acción hace: si falta, la aplicación no arranca. Un test rechaza también las rutas bajo `/projects/` que usen otro parámetro o un comodín. El acceso se decide antes de validar el cuerpo, así que un proyecto ajeno, privado o inexistente responde siempre el mismo `404`.
+- Las fechas son días sin hora que existen en el calendario, y entran y salen iguales con cualquier zona horaria del servidor. El validador está en `common/validation`, donde la regla de nombre visible admite además otro máximo y el carácter nulo tiene su propio mensaje de error.
+- `project.updated` guarda en la actividad la lista de los campos cambiados, no su contenido. Para eso `metadata` admite también listas de textos.
+- Limitación conocida: la lectura de un proyecto privado por equipo (RN-12) está prevista en la política, pero no se consulta hasta T23.
+
+<!-- insertar: Fase 3 -->
+
 <!-- nuevas fases -->

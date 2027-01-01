@@ -6,7 +6,10 @@ import {
   type PageRequest,
   type PositionedRow,
 } from '../../../common/pagination/index.js';
-import type { MemberOrganization } from '../application/organizations.types.js';
+import type {
+  MemberOrganization,
+  OrganizationLockMode,
+} from '../application/organizations.types.js';
 
 const MEMBER_ORGANIZATION_COLUMNS = `
          o."id",
@@ -97,18 +100,23 @@ export class OrganizationsRepository {
   }
 
   /**
-   * Waits for whoever has it locked, and returns `undefined` if it does not
-   * exist. The lock lasts until the transaction ends. It does not check any
-   * membership: `OrganizationAccessService.lock()` does.
+   * `'exclusive'` (`FOR UPDATE`) waits for whoever has it locked, shared or
+   * exclusive. `'shared'` (`FOR SHARE`) waits only for an exclusive lock or a
+   * change not yet saved: shared locks do not wait for each other. Returns
+   * `undefined` if it does not exist. The lock lasts until the transaction
+   * ends. It does not check any membership:
+   * `OrganizationAccessService.lock()` does.
    */
   async lock(
     manager: EntityManager,
     organizationId: string,
+    mode: OrganizationLockMode,
   ): Promise<LockedOrganization | undefined> {
+    const lockClause = mode === 'exclusive' ? 'FOR UPDATE' : 'FOR SHARE';
     const [organization] = await manager.query<LockedOrganization[]>(
       `SELECT "archived_at" IS NOT NULL AS "isArchived"
        FROM "organizations" WHERE "id" = $1
-       FOR UPDATE`,
+       ${lockClause}`,
       [organizationId],
     );
     return organization;
@@ -131,7 +139,7 @@ export class OrganizationsRepository {
     const [[{ archivedAt }]] = await manager.query<
       [[{ archivedAt: Date }], number]
     >(
-      `UPDATE "organizations" SET "archived_at" = now()
+      `UPDATE "organizations" SET "archived_at" = clock_timestamp()
        WHERE "id" = $1
        RETURNING "archived_at" AS "archivedAt"`,
       [organizationId],

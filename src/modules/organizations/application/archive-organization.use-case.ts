@@ -26,7 +26,7 @@ export class ArchiveOrganizationUseCase {
         manager,
         organizationId,
         userId,
-        { roles: ARCHIVE_ORGANIZATION_ROLES },
+        { mode: 'exclusive', roles: ARCHIVE_ORGANIZATION_ROLES },
       );
       const archivedAt = await this.organizations.archive(
         manager,

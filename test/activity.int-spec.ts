@@ -2,7 +2,9 @@ import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.setup.js';
+import { TransactionRunner } from '../src/common/database/index.js';
 import type { Page } from '../src/common/pagination/index.js';
+import { ActivityService } from '../src/modules/activity/index.js';
 import { readApiDocument } from './support/api-document.js';
 import { IdentityClient } from './support/identity-client.js';
 import {
@@ -16,6 +18,7 @@ import { useTestEnv } from './support/test-env.js';
 
 interface ActivityBody {
   id: string;
+  projectId: string | null;
   action: string;
   resourceType: string;
   resourceId: string;
@@ -25,6 +28,7 @@ interface ActivityBody {
 }
 
 interface NewFact {
+  readonly projectId?: string | null;
   readonly action?: string;
   readonly actorUserId?: string | null;
   readonly metadata?: Record<string, unknown> | null;
@@ -58,6 +62,7 @@ describe('Activity', () => {
   async function insertFact(
     organizationId: string,
     {
+      projectId = null,
       action = 'test.happened',
       actorUserId = null,
       metadata = null,
@@ -66,11 +71,12 @@ describe('Activity', () => {
   ): Promise<string> {
     const [{ id }] = await dataSource.query<[{ id: string }]>(
       `INSERT INTO "activity_logs"
-         ("organization_id", "actor_user_id", "action", "resource_type", "resource_id", "metadata", "created_at")
-       VALUES ($1, $2, $3, 'organization', $1, $4::jsonb, $5)
+         ("organization_id", "project_id", "actor_user_id", "action", "resource_type", "resource_id", "metadata", "created_at")
+       VALUES ($1, $2, $3, $4, 'organization', $1, $5::jsonb, $6)
        RETURNING "id"`,
       [
         organizationId,
+        projectId,
         actorUserId,
         action,
         metadata === null ? null : JSON.stringify(metadata),
@@ -129,6 +135,7 @@ describe('Activity', () => {
         ] as const
       ).map(([action, actor]) => ({
         id: expect.any(String) as unknown,
+        projectId: null,
         action,
         resourceType: 'organization',
         resourceId: id,
@@ -142,7 +149,12 @@ describe('Activity', () => {
 
   it('gives the metadata and the facts without an author', async () => {
     const id = await insertOrganizationFor(app, ana);
-    const metadata = { from: 'MEMBER', count: 2, forced: false };
+    const metadata = {
+      from: 'MEMBER',
+      count: 2,
+      forced: false,
+      fields: ['name', 'status'],
+    };
     const factId = await insertFact(id, {
       metadata,
       createdAt: '2026-01-01T10:20:30.123456Z',
@@ -152,6 +164,7 @@ describe('Activity', () => {
       items: [
         {
           id: factId,
+          projectId: null,
           action: 'test.happened',
           resourceType: 'organization',
           resourceId: id,
@@ -162,6 +175,55 @@ describe('Activity', () => {
       ],
       nextCursor: null,
     });
+  });
+
+  it('records and returns projectId when present and null otherwise', async () => {
+    const id = await insertOrganizationFor(app, ana);
+    const [{ id: projectId }] = await dataSource.query<[{ id: string }]>(
+      `INSERT INTO "projects"
+         ("organization_id", "name", "visibility", "status", "created_by_user_id")
+       VALUES ($1, 'Apollo', 'PUBLIC', 'ACTIVE', $2)
+       RETURNING "id"`,
+      [id, ana.id],
+    );
+
+    const transactions = app.get(TransactionRunner);
+    const activity = app.get(ActivityService);
+    await transactions.run(async (manager) => {
+      await activity.record(manager, {
+        organizationId: id,
+        actorUserId: ana.id,
+        action: 'organization.updated',
+        resourceType: 'organization',
+        resourceId: id,
+      });
+      await activity.record(manager, {
+        organizationId: id,
+        projectId,
+        actorUserId: ana.id,
+        action: 'project.created',
+        resourceType: 'project',
+        resourceId: projectId,
+      });
+    });
+
+    const { items } = await list(id);
+    expect(items).toMatchObject([
+      {
+        projectId,
+        action: 'project.created',
+        resourceType: 'project',
+        resourceId: projectId,
+        actorUserId: ana.id,
+      },
+      {
+        projectId: null,
+        action: 'organization.updated',
+        resourceType: 'organization',
+        resourceId: id,
+        actorUserId: ana.id,
+      },
+    ]);
   });
 
   it('only has the facts of its organization, also with a cursor of another', async () => {
@@ -361,6 +423,7 @@ describe('Activity', () => {
       ),
     ).toEqual([
       'id',
+      'projectId',
       'action',
       'resourceType',
       'resourceId',
@@ -368,5 +431,24 @@ describe('Activity', () => {
       'metadata',
       'createdAt',
     ]);
+    expect(
+      document.components.schemas['ActivityResponseDto']?.properties,
+    ).toMatchObject({
+      projectId: {
+        type: 'string',
+        format: 'uuid',
+        nullable: true,
+      },
+      metadata: {
+        additionalProperties: {
+          oneOf: [
+            { type: 'string' },
+            { type: 'number' },
+            { type: 'boolean' },
+            { type: 'array', items: { type: 'string' } },
+          ],
+        },
+      },
+    });
   });
 });

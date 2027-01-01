@@ -45,7 +45,11 @@ export class ReceivedInvitationService {
     if (organizationId === undefined) {
       throw invitationNotFoundException();
     }
-    const organization = await this.organizations.lock(manager, organizationId);
+    const organization = await this.organizations.lock(
+      manager,
+      organizationId,
+      'exclusive',
+    );
     // In another statement, which sees what was saved while waiting.
     const invitation = await this.invitations.lockReceived(
       manager,

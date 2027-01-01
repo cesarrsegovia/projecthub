@@ -31,7 +31,7 @@ export class UpdateOrganizationUseCase {
         manager,
         organizationId,
         userId,
-        { roles: UPDATE_ORGANIZATION_ROLES },
+        { mode: 'exclusive', roles: UPDATE_ORGANIZATION_ROLES },
       );
       if (organization.name === name) {
         return organization;

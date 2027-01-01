@@ -12,6 +12,9 @@ import {
   OrganizationGuard,
   OrganizationsModule,
 } from './modules/organizations/index.js';
+import { ProjectsModule } from './modules/projects/index.js';
+import { TasksModule } from './modules/tasks/index.js';
+import { TeamsModule } from './modules/teams/index.js';
 
 @Module({
   imports: [
@@ -24,6 +27,9 @@ import {
     IdentityModule,
     ActivityModule,
     OrganizationsModule,
+    TeamsModule,
+    ProjectsModule,
+    TasksModule,
   ],
   providers: [
     // Global guards run in this order.

@@ -45,7 +45,8 @@ Owner y Admin tienen control total. El resto actúa según su rol en `project_me
 
 ## Reglas
 
-- Quien crea un proyecto queda como Lead.
+- Quien crea un proyecto queda como Lead. Un proyecto puede quedar sin Lead: Owner y Admin siempre lo controlan.
+- El estado de un proyecto (`COMPLETED` incluido) es informativo. Solo archivarlo impide escribir.
 - El rol Project Manager solo agrega la capacidad de crear proyectos. En proyectos ajenos vale su rol de proyecto.
 - Al invitar o cambiar un rol se validan el rol actual y el rol destino. Un Admin solo puede otorgar Project Manager o Member.
 - Solo se asignan tareas a participantes con rol Lead o Contributor. Owner y Admin también: primero se agregan al proyecto.

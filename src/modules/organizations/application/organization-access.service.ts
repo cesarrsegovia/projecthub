@@ -8,13 +8,20 @@ import {
   organizationArchivedException,
   organizationNotFoundException,
 } from './organization.exceptions.js';
-import type { MemberOrganization } from './organizations.types.js';
+import type {
+  MemberOrganization,
+  OrganizationLockMode,
+} from './organizations.types.js';
 
 export interface OrganizationAccessRequirement {
   /** Without them, being a member is enough. */
   readonly roles?: readonly OrganizationRole[] | undefined;
   /** To read, or to restore it. */
   readonly allowArchived?: boolean;
+}
+
+export interface OrganizationLockRequirement extends OrganizationAccessRequirement {
+  readonly mode: OrganizationLockMode;
 }
 
 /** The only place that decides who can do what in an organization. */
@@ -52,9 +59,16 @@ export class OrganizationAccessService {
 
   /**
    * Every transaction that writes in an organization, even if it only records
-   * activity, locks it before anything else: any other order can deadlock. A
-   * use case calls this first, because the role, the membership or the
-   * organization may have changed since the guard read them, and they cannot
+   * activity, locks the organization first as the outermost level of the
+   * hierarchy (organization, project, team, task, comment; ADR-0006). Use
+   * `'exclusive'` (`FOR UPDATE`) when changing organization data, roles,
+   * memberships or invitations, and `'shared'` (`FOR SHARE`) when only needing
+   * them not to change while writing in inner levels. Never upgrade a
+   * `'shared'` lock to `'exclusive'` in the same transaction: request from the
+   * start the mode needed.
+   *
+   * After locking, access and archived state are read again in another
+   * statement so changes committed while waiting are seen, and they cannot
    * change again until the transaction ends. For someone who is not a member,
    * see `OrganizationsRepository.lock()`.
    */
@@ -62,9 +76,9 @@ export class OrganizationAccessService {
     manager: EntityManager,
     organizationId: string,
     userId: string,
-    requirement: OrganizationAccessRequirement,
+    requirement: OrganizationLockRequirement,
   ): Promise<MemberOrganization> {
-    await this.organizations.lock(manager, organizationId);
+    await this.organizations.lock(manager, organizationId, requirement.mode);
     // In another statement, which sees what was saved while waiting. A JOIN in
     // the one that locks would return the membership as it was before.
     const organization = await this.organizations.findForMember(

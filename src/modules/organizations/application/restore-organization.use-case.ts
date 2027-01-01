@@ -26,7 +26,11 @@ export class RestoreOrganizationUseCase {
         manager,
         organizationId,
         userId,
-        { roles: RESTORE_ORGANIZATION_ROLES, allowArchived: true },
+        {
+          mode: 'exclusive',
+          roles: RESTORE_ORGANIZATION_ROLES,
+          allowArchived: true,
+        },
       );
       if (organization.archivedAt === null) {
         throw new ConflictException({

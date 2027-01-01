@@ -10,6 +10,15 @@ import type { ActivityMetadataValue } from '../domain/activity-record.js';
 
 @Entity('activity_logs')
 @ForeignKey(
+  'Project',
+  ['organizationId', 'projectId'],
+  ['organizationId', 'id'],
+  {
+    name: 'fk_activity_logs_project',
+    onDelete: 'RESTRICT',
+  },
+)
+@ForeignKey(
   'OrganizationMembership',
   ['organizationId', 'actorUserId'],
   ['organizationId', 'userId'],
@@ -19,6 +28,7 @@ import type { ActivityMetadataValue } from '../domain/activity-record.js';
   },
 )
 @Index('idx_activity_logs_org_created_at', { synchronize: false })
+@Index('idx_activity_logs_org_project_created_at', { synchronize: false })
 @Index('idx_activity_logs_org_resource', [
   'organizationId',
   'resourceType',
@@ -36,6 +46,9 @@ export class ActivityLog {
   })
   @Column({ type: 'uuid' })
   organizationId!: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  projectId!: string | null;
 
   @Column({ type: 'uuid', nullable: true })
   actorUserId!: string | null;

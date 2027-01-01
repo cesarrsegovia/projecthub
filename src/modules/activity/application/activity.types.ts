@@ -5,6 +5,7 @@ import type {
 
 export interface RecordActivityInput {
   readonly organizationId: string;
+  readonly projectId?: string | null | undefined;
   readonly actorUserId: string | null;
   readonly action: ActivityAction;
   readonly resourceType: string;
@@ -15,6 +16,7 @@ export interface RecordActivityInput {
 /** A recorded entry, as it is read back. */
 export interface ActivityEntry {
   readonly id: string;
+  readonly projectId: string | null;
   readonly action: string;
   readonly resourceType: string;
   readonly resourceId: string;

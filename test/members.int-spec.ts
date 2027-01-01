@@ -8,9 +8,11 @@ import {
   ORGANIZATION_ROLES,
   type OrganizationRole,
 } from '../src/common/access/index.js';
+import { TransactionRunner } from '../src/common/database/index.js';
 import type { Page } from '../src/common/pagination/index.js';
 import { ActivityService } from '../src/modules/activity/index.js';
 import { UserDirectoryService } from '../src/modules/identity/index.js';
+import { OrganizationMembersService } from '../src/modules/organizations/index.js';
 import { readActivity } from './support/activity.js';
 import { describePath, readApiDocument } from './support/api-document.js';
 import { IdentityClient } from './support/identity-client.js';
@@ -239,6 +241,155 @@ describe('Members', () => {
       ]),
     );
     expect(await users.findProfiles([])).toEqual([]);
+  });
+
+  describe('OrganizationMembersService (public read-only API)', () => {
+    it('returns only ACTIVE memberships of the requested organization with their role, using manager and one query', async () => {
+      const revoked = await registerUser(client, 'revoked');
+      const otherOrgOnly = await registerUser(client, 'other-org');
+      await join(ana, 'OWNER');
+      await join(eva, 'PROJECT_MANAGER');
+      await insertMembership(
+        app,
+        organizationId,
+        revoked.id,
+        'ADMIN',
+        'REVOKED',
+      );
+
+      const otherOrgId = await insertOrganization(app);
+      await insertMembership(app, otherOrgId, otherOrgOnly.id, 'OWNER');
+      await insertMembership(app, otherOrgId, revoked.id, 'OWNER');
+      await insertMembership(app, otherOrgId, eva.id, 'ADMIN');
+
+      const membersService = app.get(OrganizationMembersService);
+      const query = vi.spyOn(dataSource, 'query');
+
+      const active = await membersService.findActive(organizationId, [
+        ana.id,
+        eva.id,
+        revoked.id,
+        otherOrgOnly.id,
+        randomUUID(),
+        'not-a-uuid',
+      ]);
+
+      expect(query).toHaveBeenCalledTimes(1);
+      query.mockRestore();
+
+      expect(active).toHaveLength(2);
+      expect(active).toEqual(
+        expect.arrayContaining([
+          {
+            userId: ana.id,
+            role: 'OWNER',
+            joinedAt: expect.any(Date) as Date,
+          },
+          {
+            userId: eva.id,
+            role: 'PROJECT_MANAGER',
+            joinedAt: expect.any(Date) as Date,
+          },
+        ]),
+      );
+
+      expect(await membersService.findActive(organizationId, [])).toEqual([]);
+      expect(await membersService.findActive('not-a-uuid', [ana.id])).toEqual(
+        [],
+      );
+
+      // Sees uncommitted changes when a transaction manager is passed.
+      const transactions = app.get(TransactionRunner);
+      await expect(
+        transactions.run(async (manager) => {
+          await manager.query(
+            `UPDATE "organization_memberships"
+             SET "role" = 'ADMIN'
+             WHERE "organization_id" = $1 AND "user_id" = $2`,
+            [organizationId, eva.id],
+          );
+          await manager.query(
+            `UPDATE "organization_memberships"
+             SET "status" = 'REVOKED', "revoked_at" = now()
+             WHERE "organization_id" = $1 AND "user_id" = $2`,
+            [organizationId, ana.id],
+          );
+          const insideTx = await membersService.findActive(
+            organizationId,
+            [ana.id, eva.id],
+            manager,
+          );
+          expect(insideTx).toEqual([
+            {
+              userId: eva.id,
+              role: 'ADMIN',
+              joinedAt: expect.any(Date) as Date,
+            },
+          ]);
+          throw new Error('rollback test');
+        }),
+      ).rejects.toThrow('rollback test');
+    });
+
+    it('returns userId, firstName, lastName and email in one query even for revoked or non-member authors', async () => {
+      const revoked = await registerUser(client, 'revoked');
+      const outsider = await registerUser(client, 'outsider');
+      await join(ana, 'OWNER');
+      await insertMembership(
+        app,
+        organizationId,
+        revoked.id,
+        'MEMBER',
+        'REVOKED',
+      );
+      await dataSource.query(
+        `UPDATE "users"
+         SET "first_name" = 'Ex', "last_name" = 'Miembro', "status" = 'DISABLED'
+         WHERE "id" = $1`,
+        [revoked.id],
+      );
+
+      const membersService = app.get(OrganizationMembersService);
+      const query = vi.spyOn(dataSource, 'query');
+
+      const profiles = await membersService.findProfiles([
+        ana.id,
+        revoked.id,
+        outsider.id,
+        randomUUID(),
+        'invalid-uuid',
+      ]);
+
+      expect(query).toHaveBeenCalledTimes(1);
+      query.mockRestore();
+
+      expect(profiles).toHaveLength(3);
+      expect(profiles).toEqual(
+        expect.arrayContaining([
+          {
+            userId: ana.id,
+            firstName: 'Ana',
+            lastName: 'García',
+            email: 'ana@example.com',
+          },
+          {
+            userId: revoked.id,
+            firstName: 'Ex',
+            lastName: 'Miembro',
+            email: 'revoked@example.com',
+          },
+          {
+            userId: outsider.id,
+            firstName: 'Ana',
+            lastName: 'García',
+            email: 'outsider@example.com',
+          },
+        ]),
+      );
+
+      expect(await membersService.findProfiles([])).toEqual([]);
+      expect(await membersService.findProfiles(['not-a-uuid'])).toEqual([]);
+    });
   });
 
   describe('Change of role', () => {
