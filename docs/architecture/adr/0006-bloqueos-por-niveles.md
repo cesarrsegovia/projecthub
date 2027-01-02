@@ -23,6 +23,8 @@ Se bloquea de afuera hacia adentro: **organización, proyecto, equipo, tarea, co
 
 La baja de un miembro quita participantes, integrantes y asignaciones sin bloquear proyectos, equipos ni tareas: tiene la organización en exclusiva, y toda otra escritura necesita al menos el compartido.
 
+Las cuentas se bloquean después de la organización. Eliminar una bloquea primero todas sus organizaciones, ordenadas por `id`, y después la cuenta, en exclusiva. Crear una organización y aceptar una invitación bloquean la cuenta con `FOR KEY SHARE`, para que nadie entre a una organización mientras su cuenta se elimina.
+
 Después de cada bloqueo se releen, en otra sentencia, los permisos y el estado de ese nivel.
 
 ## Consecuencias

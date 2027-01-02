@@ -11,6 +11,7 @@ import { GetOrganizationUseCase } from './application/get-organization.use-case.
 import { AcceptInvitationUseCase } from './application/invitations/accept-invitation.use-case.js';
 import { BackedInvitationsService } from './application/invitations/backed-invitations.service.js';
 import { CreateInvitationUseCase } from './application/invitations/create-invitation.use-case.js';
+import { InviteeAnonymizationService } from './application/invitations/invitee-anonymization.service.js';
 import { InvitationMailer } from './application/invitations/invitation-mailer.js';
 import { ListInvitationsUseCase } from './application/invitations/list-invitations.use-case.js';
 import { PendingInvitationService } from './application/invitations/pending-invitation.service.js';
@@ -26,7 +27,9 @@ import { ListMembersUseCase } from './application/members/list-members.use-case.
 import { MemberProfilesService } from './application/members/member-profiles.service.js';
 import { MembershipRevocationService } from './application/members/membership-revocation.service.js';
 import { OrganizationMembersService } from './application/members/organization-members.service.js';
+import { UserOrganizationsService } from './application/members/user-organizations.service.js';
 import { OrganizationAccessService } from './application/organization-access.service.js';
+import { OrganizationArchivingService } from './application/organization-archiving.service.js';
 import { RestoreOrganizationUseCase } from './application/restore-organization.use-case.js';
 import { UpdateOrganizationUseCase } from './application/update-organization.use-case.js';
 import { InvitationsController } from './http/invitations.controller.js';
@@ -72,6 +75,7 @@ import { OrganizationsRepository } from './persistence/organizations.repository.
     GetOrganizationUseCase,
     InvitationMailer,
     InvitationsRepository,
+    InviteeAnonymizationService,
     LastOwnerService,
     ListInvitationsUseCase,
     ListMembersUseCase,
@@ -79,6 +83,7 @@ import { OrganizationsRepository } from './persistence/organizations.repository.
     MemberProfilesService,
     MembershipRevocationService,
     OrganizationAccessService,
+    OrganizationArchivingService,
     OrganizationGuard,
     OrganizationMembersService,
     OrganizationMembershipsRepository,
@@ -91,13 +96,17 @@ import { OrganizationsRepository } from './persistence/organizations.repository.
     RestoreOrganizationUseCase,
     RevokeInvitationUseCase,
     UpdateOrganizationUseCase,
+    UserOrganizationsService,
   ],
   exports: [
+    InviteeAnonymizationService,
     LastOwnerService,
     MembershipRevocationService,
     OrganizationAccessService,
+    OrganizationArchivingService,
     OrganizationGuard,
     OrganizationMembersService,
+    UserOrganizationsService,
   ],
 })
 export class OrganizationsModule {}

@@ -5,10 +5,7 @@ import pg from 'pg';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../src/app.setup.js';
-import {
-  buildDatabaseOptions,
-  migrationFiles,
-} from '../src/common/database/database.options.js';
+import { buildDatabaseOptions } from '../src/common/database/database.options.js';
 import * as projectsPublicApi from '../src/modules/projects/index.js';
 import { ProjectMembership } from '../src/modules/projects/persistence/project-membership.entity.js';
 import { ProjectTeam } from '../src/modules/projects/persistence/project-team.entity.js';
@@ -1415,8 +1412,17 @@ describe('Teams, projects, tasks, and project activity schema, constraints, trig
       const activeDs = await new DataSource({
         ...buildDatabaseOptions(tempDatabaseUrl),
         migrations: [
-          migrationFiles(
-            join(import.meta.dirname, '../src/common/database/migrations'),
+          join(
+            import.meta.dirname,
+            '../src/common/database/migrations/1798588800000-CreateIdentityTables.{ts,js}',
+          ),
+          join(
+            import.meta.dirname,
+            '../src/common/database/migrations/1798675200000-CreateOrganizationsAndActivityTables.{ts,js}',
+          ),
+          join(
+            import.meta.dirname,
+            '../src/common/database/migrations/1798761600000-CreateTeamsProjectsAndTasksTables.{ts,js}',
           ),
         ],
       }).initialize();

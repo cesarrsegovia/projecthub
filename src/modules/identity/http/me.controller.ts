@@ -18,7 +18,6 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { minutes } from '@nestjs/throttler';
 import {
   CurrentUser,
   RateLimit,
@@ -28,6 +27,7 @@ import { ChangePasswordUseCase } from '../application/change-password.use-case.j
 import { GetMeUseCase } from '../application/get-me.use-case.js';
 import type { UserProfile } from '../application/identity.types.js';
 import { UpdateProfileUseCase } from '../application/update-profile.use-case.js';
+import { CURRENT_PASSWORD_RATE_LIMIT } from './current-password.rate-limit.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { UserProfileResponseDto } from './dto/user-profile.response-dto.js';
@@ -77,7 +77,7 @@ export class MeController {
 
   @Post('change-password')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RateLimit({ user: { limit: 5, ttl: minutes(15) } })
+  @RateLimit(CURRENT_PASSWORD_RATE_LIMIT)
   @ApiCookieAuth()
   @ApiOperation({
     summary: 'Change the password and end the other sessions',

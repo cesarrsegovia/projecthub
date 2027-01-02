@@ -1,8 +1,11 @@
 export type { WithProfile } from './application/members/members.types.js';
+export { InviteeAnonymizationService } from './application/invitations/invitee-anonymization.service.js';
 export { LastOwnerService } from './application/members/last-owner.service.js';
 export { MembershipRevocationService } from './application/members/membership-revocation.service.js';
 export { OrganizationMembersService } from './application/members/organization-members.service.js';
+export { UserOrganizationsService } from './application/members/user-organizations.service.js';
 export { OrganizationAccessService } from './application/organization-access.service.js';
+export { OrganizationArchivingService } from './application/organization-archiving.service.js';
 export { insufficientRoleException } from './application/organization.exceptions.js';
 export { canManageRole } from './domain/manageable-roles.js';
 export { OrganizationGuard } from './http/organization.guard.js';

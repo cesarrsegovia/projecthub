@@ -607,6 +607,10 @@ describe('Organizations and activity schema, constraints, triggers, migrations, 
           tablename: 'invitations',
           indexname: 'uq_invitations_org_email_pending',
         },
+        {
+          tablename: 'invitations',
+          indexname: 'idx_invitations_invited_email_lower',
+        },
         { tablename: 'activity_logs', indexname: 'pk_activity_logs' },
         {
           tablename: 'activity_logs',

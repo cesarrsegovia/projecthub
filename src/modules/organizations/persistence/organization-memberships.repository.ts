@@ -14,6 +14,13 @@ const MEMBERSHIP_COLUMNS = `
          m."role",
          m."joined_at" AS "joinedAt"`;
 
+export interface ActiveMembersCount {
+  readonly organizationId: string;
+  readonly members: number;
+  /** Also counted in `members`. */
+  readonly owners: number;
+}
+
 @Injectable()
 export class OrganizationMembershipsRepository {
   constructor(private readonly dataSource: DataSource) {}
@@ -117,18 +124,24 @@ export class OrganizationMembershipsRepository {
     return membership;
   }
 
-  /** The caller must have locked the organization. */
-  async countActiveOwners(
-    manager: EntityManager,
-    organizationId: string,
-  ): Promise<number> {
-    const [{ count }] = await manager.query<[{ count: number }]>(
-      `SELECT count(*)::int AS "count"
+  /**
+   * How many active members, and how many of them are owners, each organization
+   * has. Omits the ones without any. Inside a transaction, pass its `manager`.
+   */
+  async countActive(
+    organizationIds: readonly string[],
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<ActiveMembersCount[]> {
+    return executor.query<ActiveMembersCount[]>(
+      `SELECT
+         "organization_id" AS "organizationId",
+         count(*)::int AS "members",
+         (count(*) FILTER (WHERE "role" = 'OWNER'))::int AS "owners"
        FROM "organization_memberships"
-       WHERE "organization_id" = $1 AND "role" = 'OWNER' AND "status" = 'ACTIVE'`,
-      [organizationId],
+       WHERE "organization_id" = ANY($1::uuid[]) AND "status" = 'ACTIVE'
+       GROUP BY "organization_id"`,
+      [organizationIds],
     );
-    return count;
   }
 
   /** The caller must have locked the organization. */

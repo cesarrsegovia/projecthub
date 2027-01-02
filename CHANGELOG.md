@@ -400,6 +400,17 @@ Escribí de 2 a 6 puntos, en español. Contá resultados, no pasos ni listas de 
 - Cada módulo borra lo suyo con una sentencia, y la actividad puede registrar varios hechos en un solo `INSERT`. Una baja hace 16 consultas con cualquier cantidad de proyectos, equipos e invitaciones. El cambio de rol también registra así las invitaciones que revoca.
 - Un Owner que usa la ruta de baja sobre sí mismo queda registrado como `member.left`, porque nadie lo echó.
 
+#### T29 — Eliminar mi cuenta
+
+2027-01-01 · Opus 5.6
+
+- Una persona elimina su cuenta confirmando con la contraseña. Antes puede consultar qué pasará con cada organización: la deja, la archiva por ser su único miembro, la deja archivada sin Owner o la bloquea. La consulta y la eliminación deciden con la misma función, y la regla del último Owner sigue escrita una sola vez.
+- Todo ocurre en una transacción que bloquea primero las organizaciones, por `id`, y después el usuario. Si mientras espera aparece otra organización, deshace y empieza de nuevo, hasta tres intentos. Una sola organización bloqueada, o cualquier fallo, deja todo como estaba.
+- Crear una organización y aceptar una invitación ahora bloquean al usuario si sigue activo, y si no responden `401`. Sin eso, la clave foránea aceptaba una membresía nueva de una cuenta recién eliminada.
+- Nombre, email y contraseña se reemplazan en la cuenta y en las invitaciones recibidas, con una dirección al azar que nadie puede registrar antes. El email queda libre para una cuenta nueva, que empieza sin nada. Un índice nuevo encuentra las invitaciones por email.
+- Las comprobaciones de la contraseña actual se comparten con el cambio de contraseña. Las dos rutas tienen el mismo límite, 5 intentos cada 15 minutos, pero cada una cuenta por separado.
+- Limitación conocida: si una organización invita a ese email y lo confirma después de la última búsqueda, la invitación queda pendiente para quien registre el email. El texto libre que escribieron las personas no se modifica.
+
 <!-- insertar: Fase 4 -->
 
 <!-- nuevas fases -->

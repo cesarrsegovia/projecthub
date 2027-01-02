@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { TransactionRunner } from '../../../common/database/index.js';
 import { ActivityService } from '../../activity/index.js';
+import { ActiveUserLockService } from '../../identity/index.js';
 import { addRandomSuffix, createSlug } from '../domain/organization-slug.js';
 import { OrganizationMembershipsRepository } from '../persistence/organization-memberships.repository.js';
 import {
@@ -18,6 +19,7 @@ const MAX_SUFFIXED_ATTEMPTS = 5;
 export class CreateOrganizationUseCase {
   constructor(
     private readonly transactions: TransactionRunner,
+    private readonly activeUser: ActiveUserLockService,
     private readonly organizations: OrganizationsRepository,
     private readonly memberships: OrganizationMembershipsRepository,
     private readonly activity: ActivityService,
@@ -26,6 +28,7 @@ export class CreateOrganizationUseCase {
   execute(userId: string, name: string): Promise<MemberOrganization> {
     return this.transactions.run(async (manager) => {
       const organization = await this.insert(manager, name);
+      await this.activeUser.lock(manager, userId);
       await this.memberships.insertActive(
         manager,
         organization.id,

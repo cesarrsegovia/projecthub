@@ -162,7 +162,7 @@ flowchart LR
 | [T28](tareas/T28-baja-y-salida.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T30 |
 | [T29](tareas/T29-eliminar-cuenta.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
 | [T30](tareas/T30-resumen-y-mis-tareas.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | Con T28 |
-| T31 | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
+| [T31](tareas/T31-cierre-fase-4.md) | Opus 5.6 | Sonnet 5.6 y Opus 5.6 | No |
 
 Decisiones de la fase:
 

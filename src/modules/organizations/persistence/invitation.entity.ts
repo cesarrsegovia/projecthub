@@ -20,6 +20,7 @@ export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'REVOKED';
 @Entity('invitations')
 @Unique('uq_invitations_token_hash', ['tokenHash'])
 @Index('uq_invitations_org_email_pending', { synchronize: false })
+@Index('idx_invitations_invited_email_lower', { synchronize: false })
 @ForeignKey(
   () => OrganizationMembership,
   ['organizationId', 'invitedByUserId'],

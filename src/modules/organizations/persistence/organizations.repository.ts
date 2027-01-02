@@ -70,6 +70,24 @@ export class OrganizationsRepository {
     return organization;
   }
 
+  /**
+   * `listForMember()` without pages, for what needs all of them at once. Inside
+   * a transaction, pass its `manager`.
+   */
+  async findAllForMember(
+    userId: string,
+    executor: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<MemberOrganization[]> {
+    return executor.query<MemberOrganization[]>(
+      `SELECT ${MEMBER_ORGANIZATION_COLUMNS}
+       FROM "organizations" o
+       JOIN "organization_memberships" m ON m."organization_id" = o."id"
+       WHERE m."user_id" = $1 AND m."status" = 'ACTIVE'
+       ORDER BY o."created_at", o."id"`,
+      [userId],
+    );
+  }
+
   /** From the oldest to the newest, including the archived ones. */
   async listForMember(
     userId: string,
@@ -117,6 +135,23 @@ export class OrganizationsRepository {
       [organizationId],
     );
     return organization;
+  }
+
+  /**
+   * `lock()` as `'exclusive'` for several, one by one in the order of their
+   * ids. Ignores the ones that do not exist.
+   */
+  async lockAll(
+    manager: EntityManager,
+    organizationIds: readonly string[],
+  ): Promise<void> {
+    await manager.query(
+      `SELECT 1 FROM "organizations"
+       WHERE "id" = ANY($1::uuid[])
+       ORDER BY "id"
+       ${toLockClause('exclusive')}`,
+      [organizationIds],
+    );
   }
 
   /** The caller must have locked the organization. */

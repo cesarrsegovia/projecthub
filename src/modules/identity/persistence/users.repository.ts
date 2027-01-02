@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, QueryFailedError, type EntityManager } from 'typeorm';
 import type { UserProfile } from '../application/identity.types.js';
+import { ANONYMOUS_NAME } from '../domain/anonymous-user.js';
 
 export interface NewUser {
   readonly email: string;
@@ -207,6 +208,21 @@ export class UsersRepository {
     return profile;
   }
 
+  /**
+   * False if the account is not active, also if it stops being so while this
+   * waits. Until the transaction ends, it only makes wait whoever locks the user
+   * to change them: several of these can go on at once.
+   */
+  async lockIfActive(manager: EntityManager, userId: string): Promise<boolean> {
+    const users = await manager.query<unknown[]>(
+      `SELECT 1 FROM "users"
+       WHERE "id" = $1 AND "status" = 'ACTIVE'
+       FOR KEY SHARE`,
+      [userId],
+    );
+    return users.length > 0;
+  }
+
   /** The caller must have locked the user. */
   async setPasswordHash(
     manager: EntityManager,
@@ -217,6 +233,34 @@ export class UsersRepository {
       `UPDATE "users" SET "password_hash" = $2
        WHERE "id" = $1`,
       [userId, passwordHash],
+    );
+  }
+
+  /**
+   * Replaces every personal data, for good. The caller must have locked the
+   * user.
+   */
+  async anonymize(
+    manager: EntityManager,
+    userId: string,
+    anonymousEmail: string,
+  ): Promise<void> {
+    // Not `now()`, the time when the transaction began: it may have waited.
+    await manager.query(
+      `UPDATE "users"
+       SET "email" = $2,
+           "first_name" = $3,
+           "last_name" = $4,
+           "password_hash" = NULL,
+           "status" = 'ANONYMIZED',
+           "anonymized_at" = clock_timestamp()
+       WHERE "id" = $1`,
+      [
+        userId,
+        anonymousEmail,
+        ANONYMOUS_NAME.firstName,
+        ANONYMOUS_NAME.lastName,
+      ],
     );
   }
 }

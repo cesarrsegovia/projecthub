@@ -17,6 +17,8 @@ export interface OffboardMemberInput {
   readonly role: OrganizationRole;
   /** The same as `userId` if they leave on their own. */
   readonly actorUserId: string;
+  /** Why they left, if it was not only to leave. For the fact about them. */
+  readonly reason?: 'account_deleted';
 }
 
 /**
@@ -41,7 +43,7 @@ export class MemberOffboardingService {
    */
   async offboard(
     manager: EntityManager,
-    { organizationId, userId, role, actorUserId }: OffboardMemberInput,
+    { organizationId, userId, role, actorUserId, reason }: OffboardMemberInput,
   ): Promise<void> {
     const departure = { organizationId, userId, actorUserId, reason: REASON };
     // First the assignments: their foreign key needs the participation.
@@ -59,7 +61,7 @@ export class MemberOffboardingService {
       action: actorUserId === userId ? 'member.left' : 'member.removed',
       resourceType: 'member',
       resourceId: userId,
-      metadata: { role },
+      metadata: reason === undefined ? { role } : { role, reason },
     });
   }
 }

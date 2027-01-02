@@ -3,7 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BackgroundModule } from '../../common/background/index.js';
 import { DatabaseModule } from '../../common/database/index.js';
 import { MailModule } from '../../common/mail/index.js';
+import { AccountAnonymizationService } from './application/account-anonymization.service.js';
+import { ActiveUserLockService } from './application/active-user-lock.service.js';
 import { ChangePasswordUseCase } from './application/change-password.use-case.js';
+import { CurrentPasswordService } from './application/current-password.service.js';
 import { GetMeUseCase } from './application/get-me.use-case.js';
 import { LoginUseCase } from './application/login.use-case.js';
 import { LogoutUseCase } from './application/logout.use-case.js';
@@ -37,7 +40,10 @@ import { UsersRepository } from './persistence/users.repository.js';
   ],
   controllers: [AuthController, MeController],
   providers: [
+    AccountAnonymizationService,
+    ActiveUserLockService,
     ChangePasswordUseCase,
+    CurrentPasswordService,
     GetMeUseCase,
     LoginUseCase,
     LogoutUseCase,
@@ -55,6 +61,13 @@ import { UsersRepository } from './persistence/users.repository.js';
     UserDirectoryService,
     UsersRepository,
   ],
-  exports: [SessionGuard, UserDirectoryService],
+  exports: [
+    AccountAnonymizationService,
+    ActiveUserLockService,
+    CurrentPasswordService,
+    SessionCookieService,
+    SessionGuard,
+    UserDirectoryService,
+  ],
 })
 export class IdentityModule {}

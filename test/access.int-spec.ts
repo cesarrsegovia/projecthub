@@ -46,12 +46,14 @@ const EXPECTED_PUBLIC_ROUTES = [
 ];
 const EXPECTED_SESSION_ONLY_ROUTES = [
   'GET /me',
+  'GET /me/deletion',
   'GET /organizations',
   'PATCH /me',
   'POST /auth/logout',
   'POST /invitations/accept',
   'POST /invitations/reject',
   'POST /me/change-password',
+  'POST /me/deletion',
   'POST /organizations',
 ];
 

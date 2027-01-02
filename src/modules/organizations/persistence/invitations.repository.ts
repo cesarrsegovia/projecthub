@@ -270,4 +270,57 @@ export class InvitationsRepository {
     );
     return revoked;
   }
+
+  /**
+   * The organizations that have invited that email, whatever became of the
+   * invitation. Only to know which ones to lock, so this one does not need it.
+   */
+  async findOrganizationIdsByEmail(
+    manager: EntityManager,
+    normalizedEmail: string,
+  ): Promise<string[]> {
+    const organizations = await manager.query<
+      Array<{ organizationId: string }>
+    >(
+      `SELECT DISTINCT "organization_id" AS "organizationId"
+       FROM "invitations"
+       WHERE lower("invited_email") = $1`,
+      [normalizedEmail],
+    );
+    return organizations.map(({ organizationId }) => organizationId);
+  }
+
+  /** The pending ones for that email, also expired. */
+  async revokeSentTo(
+    manager: EntityManager,
+    organizationIds: readonly string[],
+    normalizedEmail: string,
+  ): Promise<Array<RevokedInvitation & { readonly organizationId: string }>> {
+    const [revoked] = await manager.query<
+      [Array<RevokedInvitation & { organizationId: string }>, number]
+    >(
+      `UPDATE "invitations" SET "status" = 'REVOKED'
+       WHERE "organization_id" = ANY($1::uuid[])
+         AND lower("invited_email") = $2
+         AND "status" = 'PENDING'
+       RETURNING "id", "role", "organization_id" AS "organizationId"`,
+      [organizationIds, normalizedEmail],
+    );
+    return revoked;
+  }
+
+  /** Whatever their status. */
+  async replaceEmail(
+    manager: EntityManager,
+    organizationIds: readonly string[],
+    normalizedEmail: string,
+    replacement: string,
+  ): Promise<void> {
+    await manager.query(
+      `UPDATE "invitations" SET "invited_email" = $3
+       WHERE "organization_id" = ANY($1::uuid[])
+         AND lower("invited_email") = $2`,
+      [organizationIds, normalizedEmail, replacement],
+    );
+  }
 }

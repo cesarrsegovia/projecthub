@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../../common/database/index.js';
 import { ActivityService } from '../../../activity/index.js';
+import { ActiveUserLockService } from '../../../identity/index.js';
 import { InvitationsRepository } from '../../persistence/invitations.repository.js';
 import { OrganizationMembershipsRepository } from '../../persistence/organization-memberships.repository.js';
 import { OrganizationsRepository } from '../../persistence/organizations.repository.js';
@@ -13,6 +14,7 @@ export class AcceptInvitationUseCase {
   constructor(
     private readonly transactions: TransactionRunner,
     private readonly receivedInvitation: ReceivedInvitationService,
+    private readonly activeUser: ActiveUserLockService,
     private readonly invitations: InvitationsRepository,
     private readonly memberships: OrganizationMembershipsRepository,
     private readonly organizations: OrganizationsRepository,
@@ -26,6 +28,7 @@ export class AcceptInvitationUseCase {
         organizationId,
         role,
       } = await this.receivedInvitation.lock(manager, token, userId);
+      await this.activeUser.lock(manager, userId);
       if (
         !(await this.memberships.activate(
           manager,

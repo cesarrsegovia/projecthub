@@ -75,6 +75,7 @@ CREATE UNIQUE INDEX ON users (lower(email));
 CREATE UNIQUE INDEX ON invitations (organization_id, lower(invited_email)) WHERE status = 'PENDING';
 CREATE UNIQUE INDEX ON teams (organization_id, lower(name)) WHERE archived_at IS NULL;
 
+CREATE INDEX ON invitations (lower(invited_email));
 CREATE INDEX ON organization_memberships (user_id);
 CREATE INDEX ON sessions (user_id);
 CREATE INDEX ON password_reset_tokens (user_id);
